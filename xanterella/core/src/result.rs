@@ -3,6 +3,7 @@ pub enum EventsFailed {
     /// Generall Errors
     Failed(String),
     FailedCmd(String),
+    FailedPath(String),
     Tailscale(String),
     SerdeJson(String),
     Fs(String),
@@ -11,17 +12,25 @@ pub enum EventsFailed {
 
     /// Utils
     /// utils/Git.rs
-    GitCommit(String),
-    GitCheckout(String),
+    GitClone(String),
+    GitInit(String),
+    GitFetch(String),
+    GitRemote(String),
+    GitNoRemote,
+    GitCheck(String),
+    GitRevParse(String),
+    GitRevParseNotMatching,
+    GitRemoteCheck(String),
+    GitRemoteCheckNotMatching,
+    GitPull(String),
     GitCheckoutCreate(String),
     GitMerge(String),
-    GitPr(String),
+    GitAdd(String),
+    GitDiffShow(String),
+    GitDiffCheck(String),
+    GitCommit(String),
     GitReset(String),
     GitPush(String),
-    GitPull(String),
-    GitInit(String),
-    GitRemote(String),
-    GitAdd(String),
 
     /// utils/Check.rs
     CheckNix(String),

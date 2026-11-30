@@ -25,6 +25,7 @@ pub mod tests_utils {
             database_url: String::new(),
         };
         Arc::new(AppState {
+            lock: Default::default(),
             tx,
             db,
             config,

@@ -41,6 +41,10 @@
           cargo-audit
           cargo-machete
 
+          nodejs
+          typescript-language-server
+          biome
+
           alejandra
           openssh
           util-linux

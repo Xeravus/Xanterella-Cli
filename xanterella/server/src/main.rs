@@ -15,7 +15,7 @@ use axum::{Json, http::StatusCode, response::IntoResponse};
 use indexmap::IndexMap;
 use prolyxena::engine::{core::NixValue, formater::core::Format};
 use serde_json::json;
-use tokio::sync::broadcast;
+use tokio::sync::{Mutex, broadcast};
 use xanterella_core::{
     config::{AppConfig, AppPaths},
     database::db::Database,
@@ -29,6 +29,7 @@ pub struct AppState {
     pub db: Database,
     pub config: AppConfig,
     pub paths: AppPaths,
+    pub lock: Arc<Mutex<()>>,
 }
 
 #[allow(unused)]
@@ -37,6 +38,7 @@ pub enum ApiError {
     NotFound,
     InvalidInput(String),
     InternalError,
+    Conflict,
 }
 
 impl IntoResponse for ApiError {
@@ -45,6 +47,7 @@ impl IntoResponse for ApiError {
             ApiError::NotFound => (StatusCode::NOT_FOUND, "Data not found".to_string()),
             ApiError::InvalidInput(err) => (StatusCode::BAD_REQUEST, err),
             ApiError::InternalError => (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error".to_string()),
+            ApiError::Conflict => (StatusCode::CONFLICT, "Conflict".to_string()),
         };
 
         let body = Json(json!({
@@ -88,6 +91,7 @@ async fn main() {
         db,
         config: config.clone(),
         paths: paths.clone(),
+        lock: Arc::new(Mutex::new(())),
     });
 
     let app = create_app(state);

@@ -1,12 +1,19 @@
-use std::{fs::create_dir_all, path::PathBuf, process::Command};
+use std::{
+    fs::create_dir_all,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use crate::EventsFailed;
 
 pub struct Initial;
+pub struct Checked;
 pub struct Initialized;
+pub struct Fetched;
+pub struct CheckedFinal;
 pub struct CheckedOut;
-pub struct Merged;
 pub struct Tracked;
+pub struct Diffed;
 pub struct Commited;
 pub struct Pushed;
 
@@ -25,99 +32,140 @@ pub struct GitManager<State> {
 impl GitManager<Initial> {
     pub async fn new(repo: String, directory: String, main_br: String) -> Self {
         Self {
-            repo,
+            repo: repo.trim().to_string(),
             directory,
             main_br,
             state: Initial,
         }
     }
 
-    pub async fn init(self) -> Result<GitManager<Initialized>, EventsFailed> {
+    pub async fn init(self) -> Result<GitManager<Checked>, EventsFailed> {
+        if !PathBuf::from(&self.directory).exists() {
+            create_dir_all(&self.directory).map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+        };
+
         let git_dir = PathBuf::from(&self.directory).join(".git");
 
         if !git_dir.exists() {
-            eprintln!("Kein Git-Repo gefunden. Repo wird initialisiert");
-            create_dir_all(&self.directory).map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+            eprintln!("No Git-Repo found. Repo will be initialized");
 
+            if self.repo.is_empty() {
+                eprintln!("Kein Remote Repo angegeben");
+                return Err(EventsFailed::GitNoRemote);
+            }
             let init = Command::new("git")
-                .arg("init")
-                .current_dir(&self.directory)
+                .args(["clone", &self.repo, &self.directory])
                 .output()
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
             if !init.status.success() {
-                return Err(EventsFailed::GitInit(String::from_utf8_lossy(&init.stderr).to_string()));
+                return Err(EventsFailed::GitClone(String::from_utf8_lossy(&init.stderr).to_string()));
             }
-
-            if !&self.repo.is_empty() {
-                let remote = Command::new("git")
-                    .args(["remote", "add", "origin", &self.repo])
-                    .current_dir(&self.directory)
-                    .output()
-                    .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
-                if !remote.status.success() {
-                    return Err(EventsFailed::GitRemote(String::from_utf8_lossy(&remote.stderr).to_string()));
-                }
-            } else {
-                eprintln!("Kein Remote Repo angegeben, verbinde nicht");
-            }
-        }
-        if !&self.repo.is_empty() {
-            let pull = Command::new("git")
-                .args(["pull", "origin", &self.main_br])
-                .current_dir(&self.directory)
-                .output()
-                .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
-            if !pull.status.success() {
-                return Err(EventsFailed::GitPull(String::from_utf8_lossy(&pull.stderr).to_string()));
-            }
-        }
-
-        if !&self.repo.is_empty() {
-            let fetch = Command::new("git")
-                .args(["fetch"])
-                .current_dir(&self.directory)
-                .output()
-                .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
-            if !fetch.status.success() {
-                return Err(EventsFailed::GitPull(String::from_utf8_lossy(&fetch.stderr).to_string()));
-            }
+        } else {
+            eprintln!("Repo found");
         }
 
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,
             main_br: self.main_br,
-            state: Initialized,
+            state: Checked,
         })
     }
 }
 
-impl GitManager<Initialized> {
-    pub async fn checkout(self, branch: Branches) -> Result<GitManager<CheckedOut>, EventsFailed> {
-        let br_name = match branch {
-            Branches::Main => &self.main_br,
-            Branches::Xanterella => "xanterella",
-        };
-
-        let checkout = Command::new("git")
-            .args(["checkout", br_name])
+impl GitManager<Checked> {
+    pub async fn check(self) -> Result<GitManager<Initialized>, EventsFailed> {
+        let rev_parse = Command::new("git")
+            .args(["rev-parse", "--show-toplevel"])
             .current_dir(&self.directory)
             .output()
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
-        if !checkout.status.success() {
-            let create = Command::new("git")
-                .args(["checkout", "-b", br_name])
-                .current_dir(&self.directory)
-                .output()
-                .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-            if !create.status.success() {
-                return Err(EventsFailed::GitCheckoutCreate(String::from_utf8_lossy(&create.stderr).to_string()));
+        if !rev_parse.status.success() {
+            return Err(EventsFailed::GitRevParse(String::from_utf8_lossy(&rev_parse.stderr).to_string()));
+        }
+
+        let repo_root = Path::new(&String::from_utf8_lossy(&rev_parse.stdout).to_string().trim_end_matches('\n'))
+            .canonicalize()
+            .map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+        let root =
+            Path::new(&self.directory).canonicalize().map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+        if repo_root != root {
+            return Err(EventsFailed::GitRevParseNotMatching);
+        }
+
+        let remote = Command::new("git")
+            .args(["remote", "get-url", "origin"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !remote.status.success() {
+            return Err(EventsFailed::GitRemoteCheck(String::from_utf8_lossy(&remote.stderr).to_string()));
+        }
+
+        if String::from_utf8_lossy(&remote.stdout).trim() != self.repo.trim() {
+            return Err(EventsFailed::GitRemoteCheckNotMatching);
+        }
+
+        let porcelain = Command::new("git")
+            .args(["status", "--porcelain=v1", "--untracked-files=all", "--ignored"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        match porcelain.status.code() {
+            Some(0) if porcelain.stdout.is_empty() => {
+                return Ok(GitManager {
+                    repo: self.repo,
+                    directory: self.directory,
+                    main_br: self.main_br,
+                    state: Initialized,
+                });
             }
+            Some(0) => {
+                eprintln!("Git-Error: Workingdirectory not empty");
+                return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()));
+            }
+            _ => return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
+        }
+    }
+}
+
+impl GitManager<Initialized> {
+    pub async fn fetch(self) -> Result<GitManager<Fetched>, EventsFailed> {
+        let fetch = Command::new("git")
+            .args(["fetch", "--prune", "origin"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !fetch.status.success() {
+            return Err(EventsFailed::GitFetch(String::from_utf8_lossy(&fetch.stderr).to_string()));
+        }
+        Ok(GitManager {
+            repo: self.repo,
+            directory: self.directory,
+            main_br: self.main_br,
+            state: Fetched,
+        })
+    }
+}
+
+impl GitManager<Fetched> {
+    pub async fn checkout(self, generation: i64) -> Result<GitManager<CheckedOut>, EventsFailed> {
+        let base = format!("xanterella/generation-{}", generation);
+        let branch = format!("origin/{}", self.main_br);
+
+        let switch = Command::new("git")
+            .args(["switch", "--no-track", "-c", &base, &branch])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !switch.status.success() {
+            return Err(EventsFailed::GitCheckoutCreate(String::from_utf8_lossy(&switch.stderr).to_string()));
         }
         Ok(GitManager {
             repo: self.repo,
@@ -129,30 +177,68 @@ impl GitManager<Initialized> {
 }
 
 impl GitManager<CheckedOut> {
-    pub async fn merge(self) -> Result<GitManager<Merged>, EventsFailed> {
-        let remote_branch = format!("origin/{}", self.main_br);
-        let merge = Command::new("git")
-            .args(["merge", "--ff-only", "-n", &remote_branch])
+    pub async fn check(self) -> Result<GitManager<CheckedFinal>, EventsFailed> {
+        let rev_parse = Command::new("git")
+            .args(["rev-parse", "--show-toplevel"])
             .current_dir(&self.directory)
             .output()
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
-        if !merge.status.success() {
-            return Err(EventsFailed::GitMerge(String::from_utf8_lossy(&merge.stderr).to_string()));
+        if !rev_parse.status.success() {
+            return Err(EventsFailed::GitRevParse(String::from_utf8_lossy(&rev_parse.stderr).to_string()));
         }
-        Ok(GitManager {
-            repo: self.repo,
-            directory: self.directory,
-            main_br: self.main_br,
-            state: Merged,
-        })
+
+        let repo_root = Path::new(&String::from_utf8_lossy(&rev_parse.stdout).to_string().trim_end_matches('\n'))
+            .canonicalize()
+            .map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+        let root =
+            Path::new(&self.directory).canonicalize().map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+        if repo_root != root {
+            return Err(EventsFailed::GitRevParseNotMatching);
+        }
+
+        let remote = Command::new("git")
+            .args(["remote", "get-url", "origin"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !remote.status.success() {
+            return Err(EventsFailed::GitRemoteCheck(String::from_utf8_lossy(&remote.stderr).to_string()));
+        }
+
+        if String::from_utf8_lossy(&remote.stdout).trim() != self.repo.trim() {
+            return Err(EventsFailed::GitRemoteCheckNotMatching);
+        }
+
+        let porcelain = Command::new("git")
+            .args(["status", "--porcelain=v1", "--untracked-files=all", "--ignored"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        match porcelain.status.code() {
+            Some(0) if porcelain.stdout.is_empty() => {
+                return Ok(GitManager {
+                    repo: self.repo,
+                    directory: self.directory,
+                    main_br: self.main_br,
+                    state: CheckedFinal,
+                });
+            }
+            Some(0) => {
+                eprintln!("Git-Error: Workingdirectory not empty");
+                return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()));
+            }
+            _ => return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
+        }
     }
 }
 
-impl GitManager<Merged> {
+impl GitManager<CheckedFinal> {
     pub async fn add(self) -> Result<GitManager<Tracked>, EventsFailed> {
         let add = Command::new("git")
-            .args(["add", "."])
+            .args(["add", "-A"])
             .current_dir(&self.directory)
             .output()
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
@@ -170,6 +256,45 @@ impl GitManager<Merged> {
 }
 
 impl GitManager<Tracked> {
+    pub async fn diff_show(&self) -> Result<String, EventsFailed> {
+        let diff = Command::new("git")
+            .args(["diff", "--cached"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !diff.status.success() {
+            return Err(EventsFailed::GitDiffShow(String::from_utf8_lossy(&diff.stderr).to_string()));
+        }
+
+        Ok(String::from_utf8_lossy(&diff.stdout).to_string())
+    }
+
+    pub async fn diff_check(self) -> Result<Option<GitManager<Diffed>>, EventsFailed> {
+        let diff = Command::new("git")
+            .args(["diff", "--cached", "--quiet"])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        match diff.status.code() {
+            Some(0) => return Ok(None),
+            Some(1) => {
+                return Ok(Some(GitManager {
+                    repo: self.repo,
+                    directory: self.directory,
+                    main_br: self.main_br,
+                    state: Diffed,
+                }));
+            }
+            _ => {
+                return Err(EventsFailed::GitDiffCheck(String::from_utf8_lossy(&diff.stderr).into_owned()));
+            }
+        }
+    }
+}
+
+impl GitManager<Diffed> {
     pub async fn commit(self, msg: String) -> Result<GitManager<Commited>, EventsFailed> {
         let commit = Command::new("git")
             .args(["commit", "-m", &msg])
@@ -179,25 +304,6 @@ impl GitManager<Tracked> {
 
         if !commit.status.success() {
             return Err(EventsFailed::GitCommit(String::from_utf8_lossy(&commit.stderr).to_string()));
-        }
-        Ok(GitManager {
-            repo: self.repo,
-            directory: self.directory,
-            main_br: self.main_br,
-            state: Commited,
-        })
-    }
-    pub async fn reset(self, head: i8) -> Result<GitManager<Commited>, EventsFailed> {
-        let commit = format!("HEAD~{}", head);
-
-        let reset = Command::new("git")
-            .args(["reset", "--hard", &commit])
-            .current_dir(&self.directory)
-            .output()
-            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
-        if !reset.status.success() {
-            return Err(EventsFailed::GitReset(String::from_utf8_lossy(&reset.stderr).to_string()));
         }
         Ok(GitManager {
             repo: self.repo,

@@ -20,7 +20,7 @@ pub struct ApiProfilesResponse {
     pub profiles: Vec<ProfilesResponse>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct ProfilesResponse {
     pub id: i64,
     pub name: String,

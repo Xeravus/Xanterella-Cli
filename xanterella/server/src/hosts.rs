@@ -20,7 +20,7 @@ pub struct ApiHostsResponse {
     pub hosts: Vec<HostsResponse>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct HostsResponse {
     pub id: i64,
     pub hostname: String,
