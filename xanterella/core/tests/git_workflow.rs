@@ -68,7 +68,7 @@ async fn proposals_in_the_same_checkout_start_from_latest_remote_main() {
         let changed = staged.diff_check().await.unwrap().expect("expected staged changes");
         changed.commit("generated".into()).await.unwrap().push().await.unwrap();
 
-        let branch = format!("xanterella/generation-{id}");
+        let branch = format!("Xanterella/Generation-{id}");
         assert_eq!(git(&remote, &["show", &format!("{branch}:generated.nix")]), content);
         assert_eq!(git(&remote, &["rev-parse", &format!("{branch}^")]), base);
         assert_eq!(git(&remote, &["rev-parse", "main"]), base);
@@ -83,7 +83,7 @@ async fn unchanged_checkout_has_no_proposal_to_commit() {
     let staged = manager.add().await.unwrap();
     assert!(staged.diff_show().await.unwrap().is_empty());
     assert!(staged.diff_check().await.unwrap().is_none());
-    assert!(git(&dir.path().join("remote.git"), &["branch", "--list", "xanterella/*"]).is_empty());
+    assert!(git(&dir.path().join("remote.git"), &["branch", "--list", "Xanterella/*"]).is_empty());
 }
 
 #[tokio::test]

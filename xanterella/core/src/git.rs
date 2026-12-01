@@ -155,7 +155,7 @@ impl GitManager<Initialized> {
 
 impl GitManager<Fetched> {
     pub async fn checkout(self, generation: i64) -> Result<GitManager<CheckedOut>, EventsFailed> {
-        let base = format!("xanterella/generation-{}", generation);
+        let base = format!("Xanterella/Generation-{}", generation);
         let branch = format!("origin/{}", self.main_br);
 
         let switch = Command::new("git")

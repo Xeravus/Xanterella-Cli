@@ -37,7 +37,7 @@ mod tests {
 
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
-                program == "nix" && args == ["flake", "check", "--impure", "--no-update-lock-file"]
+                program == "nix" && args == ["flake", "check", "--impure", "--no-write-lock-file", "--no-update-lock-file"]
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
