@@ -41,13 +41,22 @@
           cargo-audit
           cargo-machete
 
+          nodejs
+          typescript-language-server
+          biome
+
           alejandra
           openssh
           util-linux
           iputils
           parted
+          git
+          gh
           dosfstools
           e2fsprogs
+          (pkgs.writeShellScriptBin "c" ''
+            exec cargo "$@"
+          '')
         ];
         nativeBuildInputs = [
           pkgs.pkg-config

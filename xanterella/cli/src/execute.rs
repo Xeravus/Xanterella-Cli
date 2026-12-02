@@ -1,11 +1,14 @@
 use prolyxena::engine::lexer::vfs::*;
 use xanterella_core::prolyxena::Nixtractor;
 
-pub async fn execute_extract(flake: &str) {
-    let mut prolyxena1 = FsData::new(flake);
-    let mut prolyxena2 = FsData::new(flake);
-    let mut prolyxena3 = FsData::new(flake);
-    let mut prolyxena4 = FsData::new(flake);
+use crate::get_flake;
+
+pub async fn execute_extract(flake: Option<&str>) {
+    let flake = get_flake(flake).await;
+    let mut prolyxena1 = FsData::new(&flake);
+    let mut prolyxena2 = FsData::new(&flake);
+    let mut prolyxena3 = FsData::new(&flake);
+    let mut prolyxena4 = FsData::new(&flake);
     if let Err(e) = prolyxena1.load() {
         eprintln!("Excration-Error: '{}'", e)
     }

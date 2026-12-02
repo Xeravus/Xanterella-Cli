@@ -17,7 +17,7 @@ pub struct AppPaths {
 impl AppPaths {
     pub fn init() -> Self {
         let config_file = env::var("XANTERELLA_CONFIG").map(PathBuf::from).unwrap_or_else(|_| {
-            let home = env::var("HOME").expect("Init-Fheler: HOME-Env-Variable nicht gesetzt. HOME Var wird genutzt, da XANTERELLA_CONFIG nicht gesetzt wurde");
+            let home = env::var("HOME").expect("Init-Fehler: HOME-Env-Variable nicht gesetzt. HOME Var wird genutzt, da XANTERELLA_CONFIG nicht gesetzt wurde");
             let path = PathBuf::from(home).join(".config/xanterella/config.toml");
             if let Some(parent) = path.parent() {
                 create_dir_all(parent).ok();
@@ -45,21 +45,27 @@ impl AppPaths {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct AppConfig {
-    pub target_directory: String,
     pub ip: String,
     pub port: u64,
+    pub server_ip: String,
+    pub config_directory: String,
+    pub import_directory: String,
     pub repo_url: String,
     pub repo_main_branch: String,
+    pub gh_token_path: String,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
         AppConfig {
-            target_directory: "/etc/nixos".to_string(),
+            config_directory: "/etc/nixos".to_string(),
+            import_directory: "/etc/nixos".to_string(),
             ip: "0.0.0.0".to_string(),
             port: 3000,
+            server_ip: "127.0.0.1".to_string(),
             repo_url: "".to_string(),
             repo_main_branch: "main".to_string(),
+            gh_token_path: "/run/secrets/gh_token_path".to_string(),
         }
     }
 }
@@ -71,7 +77,7 @@ impl AppConfig {
                 Ok(c) => c,
                 Err(e) => {
                     eprintln!(
-                        "Config-Fehler: Config.toml enthält nicht korrektes toml. \n{} \nFallback auf Standartwerte",
+                        "Config-Fehler: Config-server.toml enthält nicht korrektes toml. \n{} \nFallback auf Standartwerte",
                         e
                     );
                     let old_config = format!("{}.old", path.config_file.display());
@@ -106,5 +112,10 @@ impl<C: CommandRunner> Xanterella<C> {
         let config = content;
         config.save(&self.config).map_err(|err| EventsFailed::ConfigSave(err.to_string()))?;
         Ok(())
+    }
+
+    pub fn get_server_url(&mut self) -> String {
+        let config = self.load_config();
+        format!("{}:{}", config.server_ip, config.port)
     }
 }

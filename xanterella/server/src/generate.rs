@@ -1,17 +1,20 @@
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     fmt::Write,
     fs,
     fs::create_dir_all,
+    io::Error,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::StatusCode};
 use prolyxena::engine::{formater::write::Write as WalkTree, generator::generate::Modify, lexer::vfs::FsData};
 use serde_json::{Value, json};
 use xanterella_core::{
-    git::{Branches, GitManager},
+    EventsFailed,
+    database::db::{DBHost, DBModul, DBProfile, DBRaw, DBTemplates, GenerationStatus},
+    git::GitManager,
     xanterella::{EventFormat, EventState},
 };
 
@@ -20,262 +23,271 @@ use crate::{
     profiles::ProfilesResponse, templates::TemplatesResponse,
 };
 
-pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
+pub trait FormatHosts {
+    fn into_format(self) -> HostsResponse;
+}
+
+impl FormatHosts for DBHost {
+    fn into_format(self) -> HostsResponse {
+        HostsResponse::from(self)
+    }
+}
+
+impl FormatHosts for HostsResponse {
+    fn into_format(self) -> HostsResponse {
+        self
+    }
+}
+
+pub trait FormatProfiles {
+    fn into_format(self) -> ProfilesResponse;
+}
+
+impl FormatProfiles for DBProfile {
+    fn into_format(self) -> ProfilesResponse {
+        ProfilesResponse::from(self)
+    }
+}
+
+impl FormatProfiles for ProfilesResponse {
+    fn into_format(self) -> ProfilesResponse {
+        self
+    }
+}
+
+pub trait FormatModules {
+    fn into_format(self) -> ModulesResponse;
+}
+
+impl FormatModules for DBModul {
+    fn into_format(self) -> ModulesResponse {
+        ModulesResponse::from(self)
+    }
+}
+
+impl FormatModules for ModulesResponse {
+    fn into_format(self) -> ModulesResponse {
+        self
+    }
+}
+
+pub trait FormatTemplates {
+    fn into_format(self) -> TemplatesResponse;
+}
+
+impl FormatTemplates for DBTemplates {
+    fn into_format(self) -> TemplatesResponse {
+        TemplatesResponse::from(self)
+    }
+}
+
+impl FormatTemplates for TemplatesResponse {
+    fn into_format(self) -> TemplatesResponse {
+        self
+    }
+}
+
+pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let lock = Arc::clone(&state.lock).try_lock_owned().map_err(|_| {
+        eprintln!("Generation-Fehler: Run could be started due to another currently running");
+        ApiError::Conflict
+    })?;
+
+    let generation_id = state.db.add_generation().await.map_err(|err| {
+        eprintln!("Database-Error: DB could not create a new run: {:#?}", err);
+        ApiError::InternalError
+    })?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
         step: "Generating Config".to_string(),
     });
 
     tokio::spawn(async move {
-        let git = GitManager::new(
-            state.config.repo_url.clone(),
-            state.config.target_directory.clone(),
-            state.config.repo_main_branch.clone(),
-        );
-        let git = git.await.init().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Git: {:#?}", err);
-            ApiError::InternalError
-        })?;
-        let git = git.checkout(Branches::Xanterella).await.map_err(|err| {
-            eprintln!("Generation-Fehler: Git: {:#?}", err);
-            ApiError::InternalError
-        })?;
-        let git = git.merge().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Git: {:#?}", err);
-            ApiError::InternalError
-        })?;
-        clean_directory(&PathBuf::from(state.config.target_directory.clone())).await.map_err(|err| {
-            eprintln!("Generation-Fehler: Konnte den Ordner nicht säubern: {}", err);
-            ApiError::InternalError
-        })?;
+        let _lock = lock;
 
-        let hosts = state.db.list_hosts().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Hosts konnten nicht aus der DB abgerufen werden: {}", err);
-            ApiError::InternalError
-        })?;
-        let formated_hosts: Vec<HostsResponse> = hosts.into_iter().map(HostsResponse::from).collect();
-
-        let profiles = state.db.list_profiles().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Profiles konnten nicht aus der DB abgerufen werden: {}", err);
-            ApiError::InternalError
-        })?;
-        let formated_profiles: Vec<ProfilesResponse> = profiles.into_iter().map(ProfilesResponse::from).collect();
-
-        let modules = state.db.list_modules().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Module konnten nicht aus der DB abgerufen werden: {}", err);
-            ApiError::InternalError
-        })?;
-        let formated_modules: Vec<ModulesResponse> = modules.into_iter().map(ModulesResponse::from).collect();
-
-        let templates = state.db.list_templates().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Templates konnten nicht aus der DB abgerufen werden: {}", err);
-            ApiError::InternalError
-        })?;
-        let formated_templates: Vec<TemplatesResponse> = templates.into_iter().map(TemplatesResponse::from).collect();
-
-        let raw = state.db.list_raw().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Raw-Files konnten nicht aus der DB abgerufen werden: {}", err);
-            ApiError::InternalError
-        })?;
-
-        let mut prolyxena = FsData::new(&state.config.target_directory);
-        prolyxena.set_sort(true);
-        let mut name = String::with_capacity(64);
-        let mut colmena_string = String::new();
-        #[allow(unused)]
-        /// Soll später mit einer Template verbunden werden
-        let mut hosts_string = String::new();
-        #[allow(unused)]
-        /// Soll später mit einer Template verbunden werden
-
-        colmena_string.push_str("{inputs,systemarch,taruser,commonSSHKeys,pkgs-new,pkgs-unstable,pkgs-bleeding}:{meta={nixpkgs = import inputs.nixpkgs { system = systemarch; config = { allowUnfree = true; }; purity = \"impure\"; }; specialArgs = { inputs = inputs; pkgs-new = pkgs-new; pkgs-unstable = pkgs-unstable; pkgs-bleeding = pkgs-bleeding; }; };");
-        hosts_string.push_str("{inputs, withSystem}: { perSystem = {system}: {_module.args = { pkgs-new = import inputs.nixpkgs-new { system = system; config = { allowUnfree = true; }; }; pkgs-unstable = import inputs.nixpkgs-unstable { system = system; config = { allowUnfree = true; permittedInsecurePackages = [ \"olm-3.2.16\" \"garage-1.3.1\" ]; }; }; pkgs-bleeding = import inputs.nixpkgs-bleeding-edge { system = system; config = { allowUnfree = true; permittedInsecurePackages = [ \"olm-3.2.16\" \"garage-1.3.1\" ]; }; }; }; }; flake = { nixosConfigurations = {");
-
-        for i in formated_hosts {
-            name.clear();
-            write!(&mut name, "hosts/{}/configuration.nix", i.hostname).unwrap();
-            prolyxena.generate_file(&name, i.config).map_err(|err| {
-                eprintln!(
-                    "Generation-Fehler: Configuration.nix konnte für den Host: {} nciht erstellt werden: {}",
-                    i.hostname, err
-                );
-                ApiError::InternalError
-            })?;
-            name.clear();
-            write!(&mut name, "hosts/{}/hardware-configuration.nix", i.hostname).unwrap();
-            prolyxena.generate_file(&name, i.hardware).map_err(|err| {
-                eprintln!(
-                    "Generation-Fehler: Hardware-configuration.nix konnte für den Host: {} nciht erstellt werden: {}",
-                    i.hostname, err
-                );
-                ApiError::InternalError
-            })?;
-            name.clear();
-            if i.remote_deploy {
-                write!(&mut name, "{} = {{ deployment = {{ targetHost = null; allowLocalDeployment = true; buildOnTarget = true; }}; imports = [ {} ]; }};", i.hostname, i.imports).unwrap();
-            } else {
-                write!(&mut name, "{} = {{ deployment = {{ targetHost = \"{}\"; targetUser = taruser; buildOnTarget = false; keys = commonSSHKeys; }}; imports = [ {} ]; }};", i.hostname, i.hostname, i.imports).unwrap();
+        let status = match run_generation(&state, generation_id).await {
+            Ok(status) => status,
+            Err(err) => {
+                eprintln!("Generation {} failed: {:?}", generation_id, err);
+                GenerationStatus::Failed
             }
-            colmena_string.push_str(&name);
-
-            name.clear();
-            write!(&mut name, "{} = withSystem \"{}\" ({{ pkgs-new, pkgs-unstable, pkgs-bleeding}}: inputs.nixpkgs.lib.nixosSystem {{ system = \"{}\"; specialArgs = {{ inputs = inputs; pkgs-new = pkgs-new; pkgs-unstable = pkgs-unstable; pkgs-bleeding = pkgs-bleeding; }}; modules = [ {} ]; }});", i.hostname, i.system, i.system, i.imports).unwrap();
-            hosts_string.push_str(&name);
-        }
-
-        colmena_string.push('}');
-        hosts_string.push_str("}; }; }");
-
-        prolyxena.generate_file("flake-modules/colmena-hosts.nix", colmena_string).map_err(|err| {
-            eprintln!("Generation-Fehler: colmena-hosts.nix konnte nicht erstellt werden: {}", err);
-            ApiError::InternalError
-        })?;
-        prolyxena.generate_file("flake-modules/hosts.nix", hosts_string).map_err(|err| {
-            eprintln!("Generation-Fehler: hosts.nix konnte nicht erstellt werden: {}", err);
-            ApiError::InternalError
-        })?;
-
-        for i in formated_profiles {
-            name.clear();
-            if &i.dir == "base" {
-                write!(&mut name, "profiles/{}.nix", i.name).unwrap();
-            } else {
-                write!(&mut name, "profiles/{}/{}.nix", i.dir, i.name).unwrap()
-            }
-
-            prolyxena.generate_file(&name, i.options).map_err(|err| {
-                eprintln!("Generation-Fehler: {} konnte nicht als Profile erstellt werden: {}", name, err);
-                ApiError::InternalError
-            })?;
-        }
-
-        let mut modules_for_default: HashMap<String, Vec<String>> = HashMap::with_capacity(formated_modules.len());
-        for i in formated_modules {
-            name.clear();
-            if i.category.is_empty() {
-                write!(&mut name, "modules/{}.nix", i.name).unwrap();
-            } else {
-                write!(&mut name, "modules/{}/{}.nix", i.category, i.name).unwrap();
-            }
-
-            prolyxena.generate_file(&name, i.config).map_err(|err| {
-                eprintln!("Generation-Fehler: {} konnte nicht als Modul erstellt werden: {}", name, err);
-                ApiError::InternalError
-            })?;
-            modules_for_default.entry(i.category).or_default().push(i.name);
-        }
-
-        let mut root_imports = Vec::new();
-        let mut file_path = String::with_capacity(64);
-
-        for (category, module_names) in modules_for_default {
-            if category == "base" {
-                for i in module_names {
-                    if !i.contains("secrets") {
-                        root_imports.push(format!("./{}.nix", i));
-                    }
-                }
-            } else {
-                root_imports.push(format!("./{}", category));
-                let mut category_imports = String::new();
-                for i in module_names {
-                    if !i.contains("secrets") {
-                        category_imports.push_str(&format!("./{}.nix ", i));
-                    }
-                }
-
-                let category_default_content = format!("{{imports=[{}];}}", category_imports);
-
-                file_path.clear();
-                write!(&mut file_path, "modules/{}/default.nix", category).unwrap();
-                prolyxena.generate_file(&file_path, category_default_content).map_err(|err| {
-                    eprintln!(
-                        "Generation-Fehler: {} konnte nicht als default.nix im Modul Ordner erstellt werden: {}",
-                        file_path, err
-                    );
-                    ApiError::InternalError
-                })?;
-            }
-        }
-
-        let root_default_content = format!("{{imports=[ {} ];}}", root_imports.join(" "));
-        file_path.clear();
-        write!(&mut file_path, "modules/default.nix").unwrap();
-        prolyxena.generate_file(&file_path, root_default_content).map_err(|err| {
-            eprintln!(
-                "Generation-Fehler: {} konnte nicht als default.nix im Modul Ordner erstellt werden: {}",
-                file_path, err
-            );
-            ApiError::InternalError
-        })?;
-
-        for i in formated_templates {
-            name.clear();
-            prolyxena.generate_file(&i.path, i.config).map_err(|err| {
-                eprintln!("Generation-Fehler: {} konnte nicht als Template erstellt werden: {}", name, err);
-                ApiError::InternalError
-            })?;
-        }
-
-        let _ = state.tx.send(EventFormat {
-            state: EventState::Finish,
-            step: "Generated Config".to_string(),
-        });
-        if let Err(err) = prolyxena.walk_tree() {
-            eprintln!("Generation-Fehler: Konnte die Configs nicht erstellen: {}", err);
-            return Err(ApiError::InternalError);
         };
 
-        for i in raw {
-            let path = PathBuf::from(&state.config.target_directory).join(&i.path);
-
-            if let Some(parent) = path.parent()
-                && let Err(err) = create_dir_all(parent)
-            {
-                eprintln!("Generation-Fehler: Konnte Ordner für Raw-Datei '{}' nicht erstellen: {}", i.path, err);
-                return Err(ApiError::InternalError);
-            }
-
-            if let Err(err) = std::fs::write(&path, &i.content) {
-                eprintln!("Generation-Fehler: Raw-Datei '{}' konnte nicht geschrieben werden: {}", i.path, err);
-                return Err(ApiError::InternalError);
-            }
+        if let Err(err) = state.db.update_generation_status(generation_id, status).await {
+            eprintln!("Status für Generation {} konnte nicht gespeichert werden: {}", generation_id, err);
         }
-
-        let git = git.add().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Git: {:#?}", err);
-            ApiError::InternalError
-        })?;
-        if check_config(State(state.clone())).await.is_err() {
-            eprintln!("Generation-Fehler: Config ist fehlerhaft");
-            let _ = state.tx.send(EventFormat {
-                state: EventState::Run,
-                step: "Rolling back Config".to_string(),
-            });
-            git.reset(1).await.map_err(|err| {
-                eprintln!("Generation-Fehler: Git: {:#?}", err);
-                ApiError::InternalError
-            })?;
-            let _ = state.tx.send(EventFormat {
-                state: EventState::Finish,
-                step: "Rolled back Config".to_string(),
-            });
-            return Err(ApiError::InternalError);
-        }
-        let git = git.commit("Xanterella: Changes".to_string()).await.map_err(|err| {
-            eprintln!("Generation-Fehler: Git: {:#?}", err);
-            ApiError::InternalError
-        })?;
-        let _git = git.push().await.map_err(|err| {
-            eprintln!("Generation-Fehler: Git: {:#?}", err);
-            ApiError::InternalError
-        })?;
-        Ok(())
+        eprintln!("Generation - Finished");
     });
 
-    Ok(Json(json!({
-        "status": "success",
-    })))
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({
+            "status": "run started",
+            "generation": generation_id,
+        })),
+    ))
+}
+
+pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<GenerationStatus, ApiError> {
+    let git = GitManager::new(
+        state.config.repo_url.clone(),
+        state.config.config_directory.clone(),
+        state.config.repo_main_branch.clone(),
+    );
+
+    let git = git.await.init().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+
+    let git = git.check().await.map_err(|err| {
+        match err {
+            EventsFailed::GitRevParseNotMatching => {
+                eprintln!("Generation-Fehler: Root of Repo does not match declared root");
+            }
+            _ => {
+                eprintln!("Generation-Fehler: Git: {:#?}", err);
+            }
+        };
+        ApiError::InternalError
+    })?;
+
+    let git = git.fetch().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+    let git = git.checkout(id).await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+
+    let hosts = state.db.list_hosts().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Hosts konnten nicht aus der DB abgerufen werden: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let profiles = state.db.list_profiles().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Profiles konnten nicht aus der DB abgerufen werden: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let modules = state.db.list_modules().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Module konnten nicht aus der DB abgerufen werden: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let templates = state.db.list_templates().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Templates konnten nicht aus der DB abgerufen werden: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let raw = state.db.list_raw().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Raw-Files konnten nicht aus der DB abgerufen werden: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let staging = tempfile::tempdir().map_err(|err| {
+        eprintln!("Generation-Fehler: Could not create tempory directory: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let mut prolyxena = FsData::new(&staging.path().display().to_string());
+    prolyxena.set_sort(true);
+
+    if generate_hosts(&mut prolyxena, hosts).await.is_err() {
+        eprintln!("Generation-Fehler: Could not generate all hosts");
+        return Err(ApiError::InternalError);
+    }
+
+    if generate_profiles(&mut prolyxena, profiles).await.is_err() {
+        eprintln!("Generation-Fehler: Could not generate all profiles");
+        return Err(ApiError::InternalError);
+    }
+
+    if generate_modules(&mut prolyxena, modules).await.is_err() {
+        eprintln!("Generation-Fehler: Could not generate all modules");
+        return Err(ApiError::InternalError);
+    }
+
+    if generate_templates(&mut prolyxena, templates).await.is_err() {
+        eprintln!("Generation-Fehler: Could not generate all templates");
+        return Err(ApiError::InternalError);
+    }
+
+    if let Err(err) = prolyxena.walk_tree() {
+        eprintln!("Generation-Fehler: Konnte die Configs nicht erstellen: {}", err);
+        return Err(ApiError::InternalError);
+    };
+
+    if generate_raw(raw, staging.path()).await.is_err() {
+        eprintln!("Generation-Fehler: Could not generate all raw-files");
+        return Err(ApiError::InternalError);
+    }
+
+    let git = git.check().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+
+    clean_directory(&PathBuf::from(state.config.config_directory.clone())).await.map_err(|err| {
+        eprintln!("Generation-Fehler: Konnte den Ordner nicht säubern: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let dst = PathBuf::from(&state.config.config_directory);
+
+    tokio::task::spawn_blocking(move || copy_closure(staging.path(), dst))
+        .await
+        .map_err(|err| {
+            eprintln!("Generation-Error: Multithreading-Error: {}", err);
+            ApiError::InternalError
+        })?
+        .map_err(|err| {
+            eprintln!("Generation-Error: IO-Error: {:#?}", err);
+            ApiError::InternalError
+        })?;
+
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Generated Config".to_string(),
+    });
+
+    let git = git.add().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+    let Some(git) = git.diff_check().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?
+    else {
+        return Ok(GenerationStatus::Unchanged);
+    };
+
+    if check_config(State(state.clone())).await.is_err() {
+        eprintln!("Generation-Fehler: Config ist fehlerhaft");
+        return Err(ApiError::InternalError);
+    }
+    let git = git.commit("Xanterella: Changes").await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+    let git = git.push().await.map_err(|err| {
+        eprintln!("Generation-Fehler: Git: {:#?}", err);
+        ApiError::InternalError
+    })?;
+    let token = fs::read_to_string(&state.config.gh_token_path).map_err(|err| {
+        eprintln!("Generation-Error: GitHub-Token could not be extracted: {}", err);
+        ApiError::InternalError
+    })?;
+
+    let _git = git.pull_request(id, token.trim()).await.map_err(|err| {
+        eprintln!("Generation-Error: GitHub: {:#?}", err);
+        ApiError::InternalError
+    })?;
+
+    Ok(GenerationStatus::Finished)
 }
 
 pub async fn clean_directory(dir: &Path) -> Result<(), std::io::Error> {
@@ -296,4 +308,365 @@ pub async fn clean_directory(dir: &Path) -> Result<(), std::io::Error> {
         }
     }
     Ok(())
+}
+
+pub async fn generate_hosts<H: FormatHosts>(prolyxena: &mut FsData, hosts: Vec<H>) -> Result<Vec<String>, ApiError> {
+    let mut temp = String::with_capacity(64);
+    let mut hosts_to_generate = Vec::new();
+    let mut colmena_string = String::from(
+        "{inputs,systemarch,taruser,commonSSHKeys,pkgs-new,pkgs-unstable,pkgs-bleeding}:{meta={nixpkgs = import inputs.nixpkgs { system = systemarch; config = { allowUnfree = true; }; purity = \"impure\"; }; specialArgs = { inputs = inputs; pkgs-new = pkgs-new; pkgs-unstable = pkgs-unstable; pkgs-bleeding = pkgs-bleeding; }; };",
+    );
+    let mut hosts_string = String::from(
+        "{inputs, withSystem}: { perSystem = {system}: {_module.args = { pkgs-new = import inputs.nixpkgs-new { system = system; config = { allowUnfree = true; }; }; pkgs-unstable = import inputs.nixpkgs-unstable { system = system; config = { allowUnfree = true; permittedInsecurePackages = [ \"olm-3.2.16\" \"garage-1.3.1\" ]; }; }; pkgs-bleeding = import inputs.nixpkgs-bleeding-edge { system = system; config = { allowUnfree = true; permittedInsecurePackages = [ \"olm-3.2.16\" \"garage-1.3.1\" ]; }; }; }; }; flake = { nixosConfigurations = {",
+    );
+
+    for i in hosts {
+        let data = i.into_format();
+        temp.clear();
+        write!(&mut temp, "hosts/{}/configuration.nix", data.hostname).map_err(|err| {
+            eprintln!("InternalError: Variable could not be written: {}", err);
+            ApiError::InternalError
+        })?;
+        prolyxena.generate_file(&temp, data.config).map_err(|err| {
+            eprintln!(
+                "Generation-Fehler: 'configuration.nix' could not be created for host: '{}': {}",
+                data.hostname, err
+            );
+            ApiError::InternalError
+        })?;
+
+        temp.clear();
+        write!(&mut temp, "hosts/{}/hardware-configuration.nix", data.hostname).map_err(|err| {
+            eprintln!("InternalError: Variable could not be written: {}", err);
+            ApiError::InternalError
+        })?;
+        prolyxena.generate_file(&temp, data.hardware).map_err(|err| {
+            eprintln!(
+                "Generation-Fehler: 'hardware-configuration.nix' could not be created for host: '{}': {}",
+                data.hostname, err
+            );
+            ApiError::InternalError
+        })?;
+
+        temp.clear();
+        if data.remote_deploy {
+            write!(&mut temp, "{} = {{ deployment = {{ targetHost = null; allowLocalDeployment = true; buildOnTarget = true; }}; imports = [ {} ]; }};", data.hostname, data.imports).map_err(|err| {
+                eprintln!("InternalError: Variable could not be written: {}", err);
+                ApiError::InternalError
+            })?;
+        } else {
+            write!(&mut temp, "{} = {{ deployment = {{ targetHost = \"{}\"; targetUser = taruser; buildOnTarget = false; keys = commonSSHKeys; }}; imports = [ {} ]; }};", data.hostname, data.hostname, data.imports).map_err(|err| {
+                eprintln!("InternalError: Variable could not be written: {}", err);
+                ApiError::InternalError
+            })?;
+        }
+
+        colmena_string.push_str(&temp);
+
+        temp.clear();
+        write!(&mut temp, "{} = withSystem \"{}\" ({{ pkgs-new, pkgs-unstable, pkgs-bleeding}}: inputs.nixpkgs.lib.nixosSystem {{ system = \"{}\"; specialArgs = {{ inputs = inputs; pkgs-new = pkgs-new; pkgs-unstable = pkgs-unstable; pkgs-bleeding = pkgs-bleeding; }}; modules = [ {} ]; }});", data.hostname, data.system, data.system, data.imports).map_err(|err| {
+            eprintln!("InternalError: Variable could not be written: {}", err);
+            ApiError::InternalError
+        })?;
+        hosts_string.push_str(&temp);
+
+        hosts_to_generate.push(data.hostname);
+    }
+
+    colmena_string.push('}');
+    hosts_string.push_str("}; }; }");
+
+    prolyxena.generate_file("flake-modules/colmena-hosts.nix", colmena_string).map_err(|err| {
+        eprintln!("Generation-Fehler: 'colmena-hosts.nix' could not be created: {}", err);
+        ApiError::InternalError
+    })?;
+
+    prolyxena.generate_file("flake-modules/hosts.nix", hosts_string).map_err(|err| {
+        eprintln!("Generation-Fehler: 'hosts.nix' could not be created: {}", err);
+        ApiError::InternalError
+    })?;
+
+    Ok(hosts_to_generate)
+}
+
+pub async fn generate_profiles<P: FormatProfiles>(
+    prolyxena: &mut FsData, profiles: Vec<P>,
+) -> Result<Vec<String>, ApiError> {
+    let mut temp = String::with_capacity(64);
+    let mut profiles_to_generate = Vec::new();
+
+    for i in profiles {
+        let data = i.into_format();
+        temp.clear();
+        if &data.dir == "base" {
+            write!(&mut temp, "profiles/{}.nix", data.name).map_err(|err| {
+                eprintln!("InternalError: Variable could not be written: {}", err);
+                ApiError::InternalError
+            })?;
+        } else {
+            write!(&mut temp, "profiles/{}/{}.nix", data.dir, data.name).map_err(|err| {
+                eprintln!("InternalError: Variable could not be written: {}", err);
+                ApiError::InternalError
+            })?;
+        }
+
+        prolyxena.generate_file(&temp, data.options).map_err(|err| {
+            eprintln!("Generation-Fehler: Profile '{}' could not be created: {}", temp, err);
+            ApiError::InternalError
+        })?;
+
+        profiles_to_generate.push(temp.clone());
+    }
+
+    Ok(profiles_to_generate)
+}
+
+pub async fn generate_modules<M: FormatModules>(
+    prolyxena: &mut FsData, modules: Vec<M>,
+) -> Result<Vec<String>, ApiError> {
+    let mut generated_paths = Vec::with_capacity(modules.len());
+    let mut imports_by_category: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+    for module in modules {
+        let data = module.into_format();
+        let path = if data.category.is_empty() {
+            format!("modules/{}.nix", data.name)
+        } else {
+            format!("modules/{}/{}.nix", data.category, data.name)
+        };
+        prolyxena.generate_file(&path, data.config).map_err(|err| {
+            eprintln!("Generation-Fehler: Modul '{}' konnte nicht erstellt werden: {}", path, err);
+            ApiError::InternalError
+        })?;
+        generated_paths.push(path);
+
+        let imports = imports_by_category.entry(data.category).or_default();
+        if !data.name.contains("secrets") {
+            imports.push(format!("./{}.nix", data.name));
+        }
+    }
+
+    let mut root_imports = Vec::new();
+    for (category, imports) in imports_by_category {
+        if category.is_empty() {
+            root_imports.extend(imports);
+            continue;
+        }
+
+        let path = format!("modules/{}/default.nix", category);
+        let content = format!("{{ imports = [ {} ]; }}", imports.join(" "));
+        prolyxena.generate_file(&path, content).map_err(|err| {
+            eprintln!("Generation-Fehler: '{}' konnte nicht erstellt werden: {}", path, err);
+            ApiError::InternalError
+        })?;
+        root_imports.push(format!("./{}", category));
+    }
+
+    let content = format!("{{ imports = [ {} ]; }}", root_imports.join(" "));
+    prolyxena.generate_file("modules/default.nix", content).map_err(|err| {
+        eprintln!("Generation-Fehler: 'modules/default.nix' konnte nicht erstellt werden: {}", err);
+        ApiError::InternalError
+    })?;
+    Ok(generated_paths)
+}
+
+pub async fn generate_templates<T: FormatTemplates>(
+    prolyxena: &mut FsData, templates: Vec<T>,
+) -> Result<Vec<String>, ApiError> {
+    let mut templates_to_generate = Vec::new();
+
+    for i in templates {
+        let data = i.into_format();
+        prolyxena.generate_file(&data.path, data.config).map_err(|err| {
+            eprintln!("Generation-Fehler: Template '{}' could not be created: {}", data.name, err);
+            ApiError::InternalError
+        })?;
+        templates_to_generate.push(data.name);
+    }
+    Ok(templates_to_generate)
+}
+
+pub async fn generate_raw<P: AsRef<Path>>(raw: Vec<DBRaw>, base_dir: P) -> Result<Vec<String>, ApiError> {
+    let mut raws_to_generate = Vec::new();
+
+    for i in raw {
+        let path = raw_output_path(base_dir.as_ref(), Path::new(&i.path)).map_err(|err| {
+            eprintln!("Generation-Fehler: Ungültiger Raw-Pfad '{}': {}", i.path, err);
+            ApiError::InternalError
+        })?;
+
+        if let Some(parent) = path.parent()
+            && let Err(err) = create_dir_all(parent)
+        {
+            eprintln!("Generation-Fehler: Could create Dir for Raw-File '{}': {}", i.path, err);
+            return Err(ApiError::InternalError);
+        }
+
+        if let Err(err) = fs::write(&path, &i.content) {
+            eprintln!("Generation-Fehler: Raw-File '{}' could not be created: {}", i.path, err);
+            return Err(ApiError::InternalError);
+        }
+        raws_to_generate.push(i.path);
+    }
+    Ok(raws_to_generate)
+}
+
+fn raw_output_path(base: &Path, relative: &Path) -> std::io::Result<PathBuf> {
+    use std::{io::ErrorKind, path::Component};
+
+    let mut path = base.to_path_buf();
+    for component in relative.components() {
+        match component {
+            Component::CurDir => continue,
+            Component::Normal(name) if name != ".git" => path.push(name),
+            _ => return Err(Error::new(ErrorKind::InvalidInput, "expected a relative project path")),
+        }
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_symlink() => {
+                return Err(Error::new(ErrorKind::InvalidInput, "symlink in raw path"));
+            }
+            Err(err) if err.kind() != ErrorKind::NotFound => return Err(err),
+            _ => {}
+        }
+    }
+    if path == base {
+        return Err(Error::new(ErrorKind::InvalidInput, "missing file name"));
+    }
+    Ok(path)
+}
+
+pub fn copy_closure(checkout_dir: impl AsRef<Path>, main_dir: impl AsRef<Path>) -> std::io::Result<()> {
+    let src = checkout_dir.as_ref();
+    let dst = main_dir.as_ref();
+    std::fs::create_dir_all(dst)?;
+
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = dst.join(entry.file_name());
+
+        if entry.file_name() == ".git" {
+            return Err(std::io::Error::other("Generation-Error: Staging contains .git-Entry"));
+        }
+
+        if kind.is_dir() {
+            copy_closure(entry.path(), &target)?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), target)?;
+        } else {
+            return Err(std::io::Error::other("Generation-Error: Unexpected filetype in staging"));
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod module_generation_tests {
+    use prolyxena::engine::{core::NixValue, generator::query::SearchContent};
+
+    use super::*;
+
+    fn assert_imports(tree: &mut FsData, file: &str, paths: &[&str]) {
+        let NixValue::AttrSet(attrs) = tree.search_tree(file).unwrap() else {
+            panic!("expected an attribute set in {file}");
+        };
+        let expected = paths.iter().map(|path| NixValue::Path(path.to_string())).collect();
+        assert_eq!(attrs.get("imports"), Some(&NixValue::List(expected)), "{file}");
+    }
+
+    #[tokio::test]
+    async fn keeps_module_imports_relative_to_each_default_file() {
+        let entries = [
+            ("desktop", "audio"),
+            ("", "common"),
+            ("base", "shell"),
+            ("desktop", "editor"),
+            ("desktop", "secrets"),
+            ("server/mail", "smtp"),
+        ];
+        let modules = entries
+            .into_iter()
+            .map(|(category, name)| ModulesResponse {
+                id: 0,
+                name: name.into(),
+                desc: String::new(),
+                category: category.into(),
+                options: String::new(),
+                config: "{}".into(),
+            })
+            .collect();
+        let mut tree = FsData::new("");
+        let paths = generate_modules(&mut tree, modules).await.unwrap();
+        assert_eq!(
+            paths,
+            [
+                "modules/desktop/audio.nix",
+                "modules/common.nix",
+                "modules/base/shell.nix",
+                "modules/desktop/editor.nix",
+                "modules/desktop/secrets.nix",
+                "modules/server/mail/smtp.nix"
+            ]
+        );
+        for path in paths {
+            tree.search_tree(&path).unwrap();
+        }
+        assert_imports(&mut tree, "modules/default.nix", &["./common.nix", "./base", "./desktop", "./server/mail"]);
+        assert_imports(&mut tree, "modules/base/default.nix", &["./shell.nix"]);
+        assert_imports(&mut tree, "modules/desktop/default.nix", &["./audio.nix", "./editor.nix"]);
+        assert_imports(&mut tree, "modules/server/mail/default.nix", &["./smtp.nix"]);
+    }
+
+    #[tokio::test]
+    async fn empty_module_list_still_generates_root_default() {
+        let mut tree = FsData::new("");
+        assert!(generate_modules(&mut tree, Vec::<ModulesResponse>::new()).await.unwrap().is_empty());
+        assert_imports(&mut tree, "modules/default.nix", &[]);
+    }
+}
+
+#[cfg(test)]
+mod generation_output_tests {
+    use prolyxena::engine::generator::query::{Query, SearchContent};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn colmena_includes_both_deployment_modes() {
+        let hosts = [("local", true), ("remote", false)].map(|(name, remote_deploy)| HostsResponse {
+            id: 0,
+            hostname: name.into(),
+            remote_deploy,
+            ip: String::new(),
+            system: "x86_64-linux".into(),
+            profiles: String::new(),
+            hardware: "{}".into(),
+            options: String::new(),
+            config: "{}".into(),
+            imports: String::new(),
+        });
+        let mut tree = FsData::new("");
+        generate_hosts(&mut tree, Vec::from(hosts)).await.unwrap();
+        let colmena = tree.search_tree("flake-modules/colmena-hosts.nix").unwrap();
+        for host in ["local", "remote"] {
+            assert_eq!(colmena.query_exact_mut(&[host, "deployment", "targetHost"]).len(), 1, "{host}");
+        }
+    }
+
+    #[test]
+    fn raw_paths_stay_in_private_staging_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path();
+        assert_eq!(raw_output_path(base, Path::new("assets/icon.bin")).unwrap(), base.join("assets/icon.bin"));
+        for invalid in ["", ".", "../other", "assets/../../other", "/absolute", ".git/config"] {
+            assert!(raw_output_path(base, Path::new(invalid)).is_err(), "{invalid}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(base, base.join("link")).unwrap();
+            assert!(raw_output_path(base, Path::new("link/file")).is_err());
+            assert!(raw_output_path(base, Path::new("link")).is_err());
+        }
+    }
 }
