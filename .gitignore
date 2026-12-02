@@ -9,3 +9,4 @@ xanterella/modules/agenix/paperless-pass.age
 xanterella/README.md
 xanterella/test
 xanterella/dev-tests/secrets/gh_token.env
+xanterella/dev-tests/config
