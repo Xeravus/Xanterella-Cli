@@ -6,24 +6,24 @@ use xanterella_core::{Xanterella, config::AppPaths, xanterella::RealCommandRunne
 
 pub(crate) async fn get_url(url: Option<&str>) -> String {
     if let Some(token) = url {
-        return token.to_owned();
+        token.to_owned()
     } else {
         let path = AppPaths::init();
         let mut xanterella = Xanterella::new(RealCommandRunner);
         xanterella.set_config(path);
         let config = xanterella.load_config();
-        return format!("{}:{}", config.server_ip, config.port);
+        format!("{}:{}", config.server_ip, config.port)
     }
 }
 
 pub(crate) async fn get_flake(flake: Option<&str>) -> String {
     if let Some(dir) = flake {
-        return dir.to_owned();
+        dir.to_owned()
     } else {
         let path = AppPaths::init();
         let mut xanterella = Xanterella::new(RealCommandRunner);
         xanterella.set_config(path);
         let config = xanterella.load_config();
-        return config.import_directory;
+        config.import_directory
     }
 }

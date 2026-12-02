@@ -118,18 +118,18 @@ impl GitManager<Checked> {
 
         match porcelain.status.code() {
             Some(0) if porcelain.stdout.is_empty() => {
-                return Ok(GitManager {
+                Ok(GitManager {
                     repo: self.repo,
                     directory: self.directory,
                     main_br: self.main_br,
                     state: Initialized,
-                });
+                })
             }
             Some(0) => {
                 eprintln!("Git-Error: Workingdirectory not empty");
-                return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()));
+                Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()))
             }
-            _ => return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
+            _ => Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
         }
     }
 }
@@ -220,18 +220,18 @@ impl GitManager<CheckedOut> {
 
         match porcelain.status.code() {
             Some(0) if porcelain.stdout.is_empty() => {
-                return Ok(GitManager {
+                Ok(GitManager {
                     repo: self.repo,
                     directory: self.directory,
                     main_br: self.main_br,
                     state: CheckedFinal,
-                });
+                })
             }
             Some(0) => {
                 eprintln!("Git-Error: Workingdirectory not empty");
-                return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()));
+                Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()))
             }
-            _ => return Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
+            _ => Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
         }
     }
 }
@@ -279,17 +279,17 @@ impl GitManager<Tracked> {
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
         match diff.status.code() {
-            Some(0) => return Ok(None),
+            Some(0) => Ok(None),
             Some(1) => {
-                return Ok(Some(GitManager {
+                Ok(Some(GitManager {
                     repo: self.repo,
                     directory: self.directory,
                     main_br: self.main_br,
                     state: Diffed,
-                }));
+                }))
             }
             _ => {
-                return Err(EventsFailed::GitDiffCheck(String::from_utf8_lossy(&diff.stderr).into_owned()));
+                Err(EventsFailed::GitDiffCheck(String::from_utf8_lossy(&diff.stderr).into_owned()))
             }
         }
     }

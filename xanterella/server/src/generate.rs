@@ -195,22 +195,22 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
     let mut prolyxena = FsData::new(&staging.path().display().to_string());
     prolyxena.set_sort(true);
 
-    if let Err(_) = generate_hosts(&mut prolyxena, hosts).await {
+    if generate_hosts(&mut prolyxena, hosts).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all hosts");
         return Err(ApiError::InternalError);
     }
 
-    if let Err(_) = generate_profiles(&mut prolyxena, profiles).await {
+    if generate_profiles(&mut prolyxena, profiles).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all profiles");
         return Err(ApiError::InternalError);
     }
 
-    if let Err(_) = generate_modules(&mut prolyxena, modules).await {
+    if generate_modules(&mut prolyxena, modules).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all modules");
         return Err(ApiError::InternalError);
     }
 
-    if let Err(_) = generate_templates(&mut prolyxena, templates).await {
+    if generate_templates(&mut prolyxena, templates).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all templates");
         return Err(ApiError::InternalError);
     }
@@ -220,7 +220,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         return Err(ApiError::InternalError);
     };
 
-    if let Err(_) = generate_raw(raw, staging.path()).await {
+    if generate_raw(raw, staging.path()).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all raw-files");
         return Err(ApiError::InternalError);
     }
@@ -237,7 +237,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
 
     let dst = PathBuf::from(&state.config.config_directory);
 
-    let _ = tokio::task::spawn_blocking(move || copy_closure(staging.path(), dst))
+    tokio::task::spawn_blocking(move || copy_closure(staging.path(), dst))
         .await
         .map_err(|err| {
             eprintln!("Generation-Error: Multithreading-Error: {}", err);
@@ -282,7 +282,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         ApiError::InternalError
     })?;
 
-    let _git = git.pull_request(id, &token.trim()).await.map_err(|err| {
+    let _git = git.pull_request(id, token.trim()).await.map_err(|err| {
         eprintln!("Generation-Error: GitHub: {:#?}", err);
         ApiError::InternalError
     })?;
@@ -543,14 +543,14 @@ pub fn copy_closure(checkout_dir: impl AsRef<Path>, main_dir: impl AsRef<Path>) 
     for entry in std::fs::read_dir(src)? {
         let entry = entry?;
         let kind = entry.file_type()?;
-        let target = dst.join(&entry.file_name());
+        let target = dst.join(entry.file_name());
 
         if entry.file_name() == ".git" {
             return Err(std::io::Error::other("Generation-Error: Staging contains .git-Entry"));
         }
 
         if kind.is_dir() {
-            copy_closure(&entry.path(), &target)?;
+            copy_closure(entry.path(), &target)?;
         } else if kind.is_file() {
             std::fs::copy(entry.path(), target)?;
         } else {
