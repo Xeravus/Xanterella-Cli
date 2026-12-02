@@ -33,7 +33,7 @@ async fn extracts_flake_into_sqlite_and_clears_all_resources() {
     let dir = support::TestDir::new();
     flake::write_flake(dir.path());
     let mut state = test_state().await;
-    std::sync::Arc::get_mut(&mut state).unwrap().config.target_directory = dir.path().display().to_string();
+    std::sync::Arc::get_mut(&mut state).unwrap().config.config_directory = dir.path().display().to_string();
     let router = create_app(state);
     let result = request(&router, Method::GET, "/extract", None, StatusCode::OK).await;
     assert_eq!(result["status"], "success");

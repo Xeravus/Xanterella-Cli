@@ -16,6 +16,7 @@ pub struct Tracked;
 pub struct Diffed;
 pub struct Commited;
 pub struct Pushed;
+pub struct Requested;
 
 pub enum Branches {
     Main,
@@ -295,9 +296,9 @@ impl GitManager<Tracked> {
 }
 
 impl GitManager<Diffed> {
-    pub async fn commit(self, msg: String) -> Result<GitManager<Commited>, EventsFailed> {
+    pub async fn commit(self, msg: &str) -> Result<GitManager<Commited>, EventsFailed> {
         let commit = Command::new("git")
-            .args(["commit", "-m", &msg])
+            .args(["commit", "-m", msg])
             .current_dir(&self.directory)
             .output()
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
@@ -330,6 +331,44 @@ impl GitManager<Commited> {
             directory: self.directory,
             main_br: self.main_br,
             state: Pushed,
+        })
+    }
+}
+
+impl GitManager<Pushed> {
+    pub async fn pull_request(self, id: i64, token: &str) -> Result<GitManager<Requested>, EventsFailed> {
+        let head = format!("Xanterella/Generation-{}", id);
+        let title = format!("Xanterella: Generation {}", id);
+        let request = Command::new("gh")
+            .args([
+                "pr",
+                "create",
+                "--base",
+                &self.main_br,
+                "--head",
+                &head,
+                "--title",
+                &title,
+                "--body",
+                "Von Xanterella erstellter Konfigurationsvorschlag",
+                "-a",
+                "@me",
+                "-l",
+                "Xanterella"
+            ])
+            .current_dir(&self.directory)
+            .env("GH_TOKEN", token)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !request.status.success() {
+            return Err(EventsFailed::GitHubRequest(String::from_utf8_lossy(&request.stderr).to_string()));
+        }
+        Ok(GitManager {
+            repo: self.repo,
+            directory: self.directory,
+            main_br: self.main_br,
+            state: Requested,
         })
     }
 }

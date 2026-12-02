@@ -3,6 +3,7 @@ pub enum EventsFailed {
     /// Generall Errors
     Failed(String),
     FailedCmd(String),
+    FailedFs(String),
     FailedPath(String),
     Tailscale(String),
     SerdeJson(String),
@@ -31,6 +32,7 @@ pub enum EventsFailed {
     GitCommit(String),
     GitReset(String),
     GitPush(String),
+    GitHubRequest(String),
 
     /// utils/Check.rs
     CheckNix(String),

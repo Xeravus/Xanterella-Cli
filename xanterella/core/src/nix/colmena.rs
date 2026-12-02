@@ -4,7 +4,7 @@ impl<C: CommandRunner> Xanterella<C> {
     pub fn colmena_apply<T: AsRef<str>>(&mut self, hosts: &[T]) -> Result<(), EventsFailed> {
         self.log_event(Events::RunColmenaApply);
 
-        let dir = &self.load_config().target_directory;
+        let dir = &self.load_config().config_directory;
 
         if !self.debug {
             if !hosts.is_empty() {

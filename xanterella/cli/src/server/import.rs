@@ -1,4 +1,6 @@
 use std::process;
+use crate::get_flake;
+use crate::get_url;
 
 use prolyxena::engine::lexer::vfs::FsData;
 use serde::Serialize;
@@ -30,33 +32,35 @@ impl ApiSend for CreateRaw {
 
 #[allow(clippy::too_many_arguments)]
 pub async fn import(
-    flake: &str, url: &str, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool, raw: &bool, all: &bool,
+    flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool, raw: &bool, all: &bool,
 ) {
+    let url = get_url(url).await;
+    let flake = get_flake(flake).await;
     if !*hosts && !*profiles && !*modules && !*templates && !*raw && !*all {
-        import_hosts(flake, url).await;
-        import_profiles(flake, url).await;
-        import_modules(flake, url).await;
-        import_templates(flake, url).await;
-        import_raw(flake, url).await;
+        import_hosts(&flake, &url).await;
+        import_profiles(&flake, &url).await;
+        import_modules(&flake, &url).await;
+        import_templates(&flake, &url).await;
+        import_raw(&flake, &url).await;
     } else {
         if *hosts || *all {
-            import_hosts(flake, url).await;
+            import_hosts(&flake, &url).await;
         }
 
         if *profiles || *all {
-            import_profiles(flake, url).await;
+            import_profiles(&flake, &url).await;
         }
 
         if *modules || *all {
-            import_modules(flake, url).await;
+            import_modules(&flake, &url).await;
         }
 
         if *templates || *all {
-            import_templates(flake, url).await;
+            import_templates(&flake, &url).await;
         }
 
         if *raw || *all {
-            import_raw(flake, url).await;
+            import_raw(&flake, &url).await;
         }
     }
 }

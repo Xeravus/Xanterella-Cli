@@ -6,7 +6,7 @@ impl<C: CommandRunner> Xanterella<C> {
 
         eprintln!("Starte Check");
         if !self.debug {
-            let dir = &self.load_config().target_directory;
+            let dir = &self.load_config().config_directory;
             let cmd = self
                 .execute("nix", &["flake", "check", "--impure", "--no-write-lock-file", "--no-update-lock-file"], dir)
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
@@ -37,7 +37,8 @@ mod tests {
 
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
-                program == "nix" && args == ["flake", "check", "--impure", "--no-write-lock-file", "--no-update-lock-file"]
+                program == "nix"
+                    && args == ["flake", "check", "--impure", "--no-write-lock-file", "--no-update-lock-file"]
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));

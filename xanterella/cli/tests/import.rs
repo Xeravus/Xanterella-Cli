@@ -12,7 +12,7 @@ async fn imports_each_resource_from_a_real_flake() {
     let dir = support::TestDir::new();
     flake::write_flake(dir.path());
     let path = dir.path().to_str().unwrap();
-    execute_extract(path).await;
+    execute_extract(Some(path)).await;
     let mut server = Server::new_async().await;
     let mut expected = Vec::new();
     for (endpoint, fields) in [
@@ -25,8 +25,45 @@ async fn imports_each_resource_from_a_real_flake() {
     ] {
         expected.push(server.mock("POST", endpoint).match_body(Matcher::PartialJson(fields)).create_async().await);
     }
-    import(path, &server.host_with_port(), &false, &false, &false, &false, &false, &true).await;
+    import(Some(path), Some(&server.host_with_port()), &false, &false, &false, &false, &false, &true).await;
     for request in expected {
         request.assert_async().await;
     }
+}
+
+#[tokio::test]
+async fn import_uses_config_when_flake_and_url_are_omitted() {
+    use xanterella_core::config::{AppConfig, AppPaths};
+
+    let dir = support::TestDir::new();
+    flake::write_flake(dir.path());
+    let mut server = Server::new_async().await;
+    let request = server
+        .mock("POST", "/hosts")
+        .match_body(Matcher::PartialJson(json!({"hostname": "worker"})))
+        .create_async()
+        .await;
+    let address: std::net::SocketAddr = server.host_with_port().parse().unwrap();
+    let paths = AppPaths {
+        config_file: dir.path().join("config.toml"),
+        database_url: String::new(),
+    };
+    AppConfig {
+        import_directory: dir.path().display().to_string(),
+        server_ip: address.ip().to_string(),
+        port: address.port().into(),
+        ..AppConfig::default()
+    }
+    .save(&paths)
+    .unwrap();
+
+    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_xanterella-cli"))
+        .args(["import", "--hosts"])
+        .env("XANTERELLA_CONFIG", &paths.config_file)
+        .env("XANTERELLA_DB", dir.path().join("unused.db"))
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    request.assert_async().await;
 }
