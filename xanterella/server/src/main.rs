@@ -6,23 +6,24 @@ pub mod hosts;
 pub mod modules;
 pub mod profiles;
 pub mod raw;
+pub mod settings;
 pub mod templates;
 pub mod test_helper;
-
 use std::sync::Arc;
 
 use axum::{Json, http::StatusCode, response::IntoResponse};
 use indexmap::IndexMap;
 use prolyxena::engine::{core::NixValue, formater::core::Format};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::{Mutex, RwLock, broadcast};
 use xanterella_core::{
     config::{AppConfig, AppPaths},
     database::db::Database,
     xanterella::EventFormat,
 };
 
-use crate::app::*;
+use crate::{app::*, settings::settings_nix_checking};
 
 pub struct AppState {
     pub tx: broadcast::Sender<EventFormat>,
@@ -30,6 +31,27 @@ pub struct AppState {
     pub config: AppConfig,
     pub paths: AppPaths,
     pub lock: Arc<Mutex<()>>,
+    pub settings: RwLock<AppSettings>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct AppSettings {
+    pub nixchecking: NixChecking,
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum NixChecking {
+    True,
+    False,
+    PauseFor(i8),
+}
+
+impl AppSettings {
+    pub fn default() -> Self {
+        AppSettings {
+            nixchecking: NixChecking::True,
+        }
+    }
 }
 
 #[allow(unused)]
@@ -92,6 +114,7 @@ async fn main() {
         config: config.clone(),
         paths: paths.clone(),
         lock: Arc::new(Mutex::new(())),
+        settings: RwLock::new(AppSettings::default()),
     });
 
     let app = create_app(state);

@@ -19,7 +19,7 @@ use xanterella_core::{
 };
 
 use crate::{
-    ApiError, AppState, config::check_config, hosts::HostsResponse, modules::ModulesResponse,
+    ApiError, AppState, NixChecking, config::check_config, hosts::HostsResponse, modules::ModulesResponse,
     profiles::ProfilesResponse, templates::TemplatesResponse,
 };
 
@@ -118,6 +118,12 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
             eprintln!("Status für Generation {} konnte nicht gespeichert werden: {}", generation_id, err);
         }
         eprintln!("Generation - Finished");
+
+        let _ = state.tx.send(EventFormat {
+            state: EventState::Finish,
+            step: "Generated Config".to_string(),
+        });
+
     });
 
     Ok((
@@ -195,35 +201,83 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
     let mut prolyxena = FsData::new(&staging.path().display().to_string());
     prolyxena.set_sort(true);
 
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: "Creating Hosts".to_string(),
+    });
     if generate_hosts(&mut prolyxena, hosts).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all hosts");
         return Err(ApiError::InternalError);
     }
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Created Hosts".to_string(),
+    });
 
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: "Creating Profiles".to_string(),
+    });
     if generate_profiles(&mut prolyxena, profiles).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all profiles");
         return Err(ApiError::InternalError);
     }
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Created Profiles".to_string(),
+    });
 
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: "Creating Modules".to_string(),
+    });
     if generate_modules(&mut prolyxena, modules).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all modules");
         return Err(ApiError::InternalError);
     }
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Created Modules".to_string(),
+    });
 
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: "Creating Templates".to_string(),
+    });
     if generate_templates(&mut prolyxena, templates).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all templates");
         return Err(ApiError::InternalError);
     }
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Created Templates".to_string(),
+    });
 
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: "Writing Files".to_string(),
+    });
     if let Err(err) = prolyxena.walk_tree() {
         eprintln!("Generation-Fehler: Konnte die Configs nicht erstellen: {}", err);
         return Err(ApiError::InternalError);
     };
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Wrote Files".to_string(),
+    });
 
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: "Creating Raw-Files".to_string(),
+    });
     if generate_raw(raw, staging.path()).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all raw-files");
         return Err(ApiError::InternalError);
     }
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: "Created Raw-Files".to_string(),
+    });
 
     let git = git.check().await.map_err(|err| {
         eprintln!("Generation-Fehler: Git: {:#?}", err);
@@ -248,11 +302,6 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
             ApiError::InternalError
         })?;
 
-    let _ = state.tx.send(EventFormat {
-        state: EventState::Finish,
-        step: "Generated Config".to_string(),
-    });
-
     let git = git.add().await.map_err(|err| {
         eprintln!("Generation-Fehler: Git: {:#?}", err);
         ApiError::InternalError
@@ -265,10 +314,48 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         return Ok(GenerationStatus::Unchanged);
     };
 
-    if check_config(State(state.clone())).await.is_err() {
-        eprintln!("Generation-Fehler: Config ist fehlerhaft");
-        return Err(ApiError::InternalError);
-    }
+    let to_check_or_not_to_check = {
+        let mut settings = state.settings.write().await;
+        match settings.nixchecking {
+            NixChecking::True => {
+                let _ = state.tx.send(EventFormat {
+                    state: EventState::Action,
+                    step: "Checking Nix Flake".to_string(),
+                });
+                true
+            },
+            NixChecking::False => {
+                let _ = state.tx.send(EventFormat {
+                    state: EventState::Action,
+                    step: "Not checking Nix Flake".to_string(),
+                });
+                false
+            },
+            NixChecking::PauseFor(time) => {
+                settings.nixchecking = if time > 1 {
+                    let _ = state.tx.send(EventFormat {
+                        state: EventState::Action,
+                        step: format!("Not checking Nix Flake for {} times", time - 1),
+                    });
+                    NixChecking::PauseFor(time - 1)
+                } else {
+                    let _ = state.tx.send(EventFormat {
+                        state: EventState::Action,
+                        step: "Not checking Nix Flake".to_string(),
+                    });
+                    NixChecking::True
+                };
+                false
+            }
+        }
+    };
+
+    if to_check_or_not_to_check {
+        if check_config(State(state.clone())).await.is_err() {
+            eprintln!("Generation-Fehler: Config ist fehlerhaft");
+            return Err(ApiError::InternalError);
+        }
+    };
     let git = git.commit("Xanterella: Changes").await.map_err(|err| {
         eprintln!("Generation-Fehler: Git: {:#?}", err);
         ApiError::InternalError
