@@ -97,7 +97,7 @@ impl<C: CommandRunner> Xanterella<C> {
 
     pub fn set_flake_path(&mut self, value: &str) -> Result<(), EventsFailed> {
         let mut pre_change = self.load_config();
-        pre_change.target_directory = value.to_string();
+        pre_change.config_directory = value.to_string();
         self.save_config(pre_change)?;
         Ok(())
     }

@@ -4,7 +4,7 @@ use xanterella_core::{Xanterella, XanterellaInstall, xanterella::RealCommandRunn
 use crate::{
     execute::*,
     server::{
-        import::{import_all, import_hosts, import_modules, import_profiles, import_raw, import_templates},
+        import::import,
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
     },
 };
@@ -23,7 +23,8 @@ pub enum Commands {
         ip: String,
     },
     Extract {
-        flake: String,
+        #[arg(short, long)]
+        flake: Option<String>,
     },
     Import {
         #[arg(short = 'H', long)]
@@ -39,23 +40,32 @@ pub enum Commands {
         #[arg(short, long)]
         all: bool,
 
-        flake: String,
-        url: String,
+        #[arg(short, long)]
+        flake: Option<String>,
+
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Clear {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Generate {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Wipe {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Check {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Deploy {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
+
         hosts: Vec<String>,
     },
 }
@@ -74,7 +84,7 @@ pub async fn cli_parse() {
         Commands::Extract {
             flake,
         } => {
-            execute_extract(flake).await;
+            execute_extract(flake.as_deref()).await;
         }
         Commands::Import {
             flake,
@@ -84,47 +94,35 @@ pub async fn cli_parse() {
             modules,
             templates,
             raw,
-            all: _,
+            all,
         } => {
-            if *hosts {
-                import_hosts(flake, url).await;
-            } else if *profiles {
-                import_profiles(flake, url).await;
-            } else if *modules {
-                import_modules(flake, url).await;
-            } else if *templates {
-                import_templates(flake, url).await;
-            } else if *raw {
-                import_raw(flake, url).await;
-            } else {
-                import_all(flake, url).await;
-            }
+            import(flake.as_deref(), url.as_deref(), hosts, profiles, modules, templates, raw, all).await;
         }
         Commands::Clear {
             url,
         } => {
-            let _ = request_clear(url).await;
+            let _ = request_clear(url.as_deref()).await;
         }
         Commands::Generate {
             url,
         } => {
-            let _ = request_generate(url).await;
+            let _ = request_generate(url.as_deref()).await;
         }
         Commands::Wipe {
             url,
         } => {
-            let _ = request_wipe(url).await;
+            let _ = request_wipe(url.as_deref()).await;
         }
         Commands::Check {
             url,
         } => {
-            let _ = request_check(url).await;
+            let _ = request_check(url.as_deref()).await;
         }
         Commands::Deploy {
             url,
             hosts,
         } => {
-            let _ = request_deployment(url, hosts).await;
+            let _ = request_deployment(url.as_deref(), hosts).await;
         }
     }
 }
