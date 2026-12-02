@@ -117,14 +117,12 @@ impl GitManager<Checked> {
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
         match porcelain.status.code() {
-            Some(0) if porcelain.stdout.is_empty() => {
-                Ok(GitManager {
-                    repo: self.repo,
-                    directory: self.directory,
-                    main_br: self.main_br,
-                    state: Initialized,
-                })
-            }
+            Some(0) if porcelain.stdout.is_empty() => Ok(GitManager {
+                repo: self.repo,
+                directory: self.directory,
+                main_br: self.main_br,
+                state: Initialized,
+            }),
             Some(0) => {
                 eprintln!("Git-Error: Workingdirectory not empty");
                 Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()))
@@ -219,14 +217,12 @@ impl GitManager<CheckedOut> {
             .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
         match porcelain.status.code() {
-            Some(0) if porcelain.stdout.is_empty() => {
-                Ok(GitManager {
-                    repo: self.repo,
-                    directory: self.directory,
-                    main_br: self.main_br,
-                    state: CheckedFinal,
-                })
-            }
+            Some(0) if porcelain.stdout.is_empty() => Ok(GitManager {
+                repo: self.repo,
+                directory: self.directory,
+                main_br: self.main_br,
+                state: CheckedFinal,
+            }),
             Some(0) => {
                 eprintln!("Git-Error: Workingdirectory not empty");
                 Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()))
@@ -280,17 +276,13 @@ impl GitManager<Tracked> {
 
         match diff.status.code() {
             Some(0) => Ok(None),
-            Some(1) => {
-                Ok(Some(GitManager {
-                    repo: self.repo,
-                    directory: self.directory,
-                    main_br: self.main_br,
-                    state: Diffed,
-                }))
-            }
-            _ => {
-                Err(EventsFailed::GitDiffCheck(String::from_utf8_lossy(&diff.stderr).into_owned()))
-            }
+            Some(1) => Ok(Some(GitManager {
+                repo: self.repo,
+                directory: self.directory,
+                main_br: self.main_br,
+                state: Diffed,
+            })),
+            _ => Err(EventsFailed::GitDiffCheck(String::from_utf8_lossy(&diff.stderr).into_owned())),
         }
     }
 }
