@@ -1,10 +1,10 @@
 use std::process;
-use crate::get_flake;
-use crate::get_url;
 
 use prolyxena::engine::lexer::vfs::FsData;
 use serde::Serialize;
 use xanterella_core::prolyxena::{CreateHost, CreateModul, CreateProfile, CreateRaw, CreateTemplate, Nixtractor};
+
+use crate::{get_flake, get_url};
 
 trait ApiSend: Serialize {
     const ENDPOINT: &'static str;
@@ -32,7 +32,8 @@ impl ApiSend for CreateRaw {
 
 #[allow(clippy::too_many_arguments)]
 pub async fn import(
-    flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool, raw: &bool, all: &bool,
+    flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool,
+    raw: &bool, all: &bool,
 ) {
     let url = get_url(url).await;
     let flake = get_flake(flake).await;

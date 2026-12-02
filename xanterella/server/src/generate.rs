@@ -279,12 +279,12 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
     })?;
     let token = fs::read_to_string(&state.config.gh_token_path).map_err(|err| {
         eprintln!("Generation-Error: GitHub-Token could not be extracted: {}", err);
-        ApiError::InternalError 
+        ApiError::InternalError
     })?;
 
     let _git = git.pull_request(id, &token.trim()).await.map_err(|err| {
         eprintln!("Generation-Error: GitHub: {:#?}", err);
-        ApiError::InternalError 
+        ApiError::InternalError
     })?;
 
     Ok(GenerationStatus::Finished)

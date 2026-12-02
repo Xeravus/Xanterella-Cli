@@ -1,11 +1,16 @@
 use reqwest::Client;
 use serde_json::json;
+
 use crate::get_url;
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_clear(url: Option<&str>) -> Result<(), ()> {
     let client = Client::new();
-    let response = client.get(format!("http://{}/clear", get_url(url).await)).send().await.expect("Fehler beim senden der Request");
+    let response = client
+        .get(format!("http://{}/clear", get_url(url).await))
+        .send()
+        .await
+        .expect("Fehler beim senden der Request");
     if response.status().is_success() {
         println!("DB geleert");
         Ok(())
@@ -18,7 +23,11 @@ pub async fn request_clear(url: Option<&str>) -> Result<(), ()> {
 #[allow(clippy::result_unit_err)]
 pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
     let client = Client::new();
-    let response = client.get(format!("http://{}/generate", get_url(url).await)).send().await.expect("Fehler beim senden der Request");
+    let response = client
+        .get(format!("http://{}/generate", get_url(url).await))
+        .send()
+        .await
+        .expect("Fehler beim senden der Request");
     if response.status().is_success() {
         println!("Config generiert");
         Ok(())
@@ -31,7 +40,8 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
 #[allow(clippy::result_unit_err)]
 pub async fn request_wipe(url: Option<&str>) -> Result<(), ()> {
     let client = Client::new();
-    let response = client.get(format!("http://{}/wipe", get_url(url).await)).send().await.expect("Fehler beim senden der Request");
+    let response =
+        client.get(format!("http://{}/wipe", get_url(url).await)).send().await.expect("Fehler beim senden der Request");
     if response.status().is_success() {
         println!("Config gelöscht");
         Ok(())
@@ -44,8 +54,11 @@ pub async fn request_wipe(url: Option<&str>) -> Result<(), ()> {
 #[allow(clippy::result_unit_err)]
 pub async fn request_check(url: Option<&str>) -> Result<(), ()> {
     let client = Client::new();
-    let response =
-        client.get(format!("http://{}/config/check", get_url(url).await)).send().await.expect("Fehler beim senden der Request");
+    let response = client
+        .get(format!("http://{}/config/check", get_url(url).await))
+        .send()
+        .await
+        .expect("Fehler beim senden der Request");
     if response.status().is_success() {
         println!("Config gecheckt");
         Ok(())

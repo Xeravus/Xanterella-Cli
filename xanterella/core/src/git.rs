@@ -354,7 +354,7 @@ impl GitManager<Pushed> {
                 "-a",
                 "@me",
                 "-l",
-                "Xanterella"
+                "Xanterella",
             ])
             .current_dir(&self.directory)
             .env("GH_TOKEN", token)
