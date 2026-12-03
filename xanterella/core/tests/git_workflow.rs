@@ -66,7 +66,7 @@ async fn proposals_in_the_same_checkout_start_from_latest_remote_main() {
         let staged = manager.add().await.unwrap();
         assert!(staged.diff_show().await.unwrap().contains(&content));
         let changed = staged.diff_check().await.unwrap().expect("expected staged changes");
-        changed.commit("generated".into()).await.unwrap().push().await.unwrap();
+        changed.commit("generated").await.unwrap().push().await.unwrap();
 
         let branch = format!("Xanterella/Generation-{id}");
         assert_eq!(git(&remote, &["show", &format!("{branch}:generated.nix")]), content);

@@ -3,8 +3,9 @@ use serde_json::json;
 use xanterella_core::config::{AppSettings, NixChecking};
 
 use crate::get_url;
+#[allow(clippy::result_unit_err)]
 pub async fn settings_nixchecking(
-    url: Option<&str>, check_true: &bool, check_false: &bool, pause_for: Option<&i8>, list: &bool,
+    url: Option<&str>, _check_true: &bool, check_false: &bool, pause_for: Option<&i8>, list: &bool,
 ) -> Result<(), ()> {
     let client = Client::new();
     let base_url = format!("http://{}/settings/nixchecking", get_url(url).await);
@@ -31,7 +32,7 @@ pub async fn settings_nixchecking(
             "nixchecking": setting
         });
 
-        let response = client.post(base_url).json(&payload).send().await.expect("Fehler beim senden der Request");
+        client.post(base_url).json(&payload).send().await.expect("Fehler beim senden der Request");
     }
     Ok(())
 }

@@ -6,7 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EventsFailed, Xanterella, xanterella::CommandRunner};
+use crate::{EventsFailed, Xanterella, git::GitServer, xanterella::CommandRunner};
 
 #[derive(PartialEq, Debug, Clone)]
 pub struct AppPaths {
@@ -52,7 +52,8 @@ pub struct AppConfig {
     pub import_directory: String,
     pub repo_url: String,
     pub repo_main_branch: String,
-    pub gh_token_path: String,
+    pub git_token_path: String,
+    pub git_provider: GitServer,
 }
 
 impl Default for AppConfig {
@@ -65,7 +66,8 @@ impl Default for AppConfig {
             server_ip: "127.0.0.1".to_string(),
             repo_url: "".to_string(),
             repo_main_branch: "main".to_string(),
-            gh_token_path: "/run/secrets/gh_token_path".to_string(),
+            git_token_path: "/run/secrets/gh_token_path".to_string(),
+            git_provider: GitServer::default(),
         }
     }
 }
@@ -133,6 +135,7 @@ pub enum NixChecking {
 }
 
 impl AppSettings {
+    #[allow(clippy::should_implement_trait)]
     pub fn default() -> Self {
         AppSettings {
             nixchecking: NixChecking::True,

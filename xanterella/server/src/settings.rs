@@ -17,7 +17,7 @@ pub async fn change_nix_checking(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
-        step: format!("Change Setting: Nix Checking"),
+        step: "Change Setting: Nix Checking".to_string(),
     });
 
     let mut settings = state.settings.write().await;
@@ -25,7 +25,7 @@ pub async fn change_nix_checking(
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
-        step: format!("Changed Setting: Nix Checking"),
+        step: "Changed Setting: Nix Checking".to_string(),
     });
     Ok(Json(json!({
         "status": "success",

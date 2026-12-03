@@ -84,3 +84,16 @@ async fn templates_round_trip_through_router_and_database() {
         request(&router, method, "/templates/packages", None, StatusCode::NOT_FOUND).await;
     }
 }
+
+#[tokio::test]
+async fn nix_check_settings_round_trip_through_the_router() {
+    let router = create_app(test_state().await);
+    let path = "/settings/nixchecking";
+    assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, json!({"nixchecking":"True"}));
+
+    for mode in [json!("False"), json!({"PauseFor": 3}), json!("True")] {
+        let payload = json!({"nixchecking": mode});
+        request(&router, Method::POST, path, Some(payload.clone()), StatusCode::OK).await;
+        assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, payload);
+    }
+}
