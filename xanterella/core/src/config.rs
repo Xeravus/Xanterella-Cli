@@ -119,3 +119,23 @@ impl<C: CommandRunner> Xanterella<C> {
         format!("{}:{}", config.server_ip, config.port)
     }
 }
+
+#[derive(Serialize, Deserialize)]
+pub struct AppSettings {
+    pub nixchecking: NixChecking,
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum NixChecking {
+    True,
+    False,
+    PauseFor(i8),
+}
+
+impl AppSettings {
+    pub fn default() -> Self {
+        AppSettings {
+            nixchecking: NixChecking::True,
+        }
+    }
+}

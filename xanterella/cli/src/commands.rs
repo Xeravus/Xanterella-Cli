@@ -1,4 +1,5 @@
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::Shell;
 use xanterella_core::{Xanterella, XanterellaInstall, xanterella::RealCommandRunner};
 
 use crate::{
@@ -6,6 +7,7 @@ use crate::{
     server::{
         import::import,
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
+        settings::settings_nixchecking,
     },
 };
 
@@ -68,6 +70,25 @@ pub enum Commands {
 
         hosts: Vec<String>,
     },
+    Setting {
+        #[arg(short, long)]
+        url: Option<String>,
+
+        #[arg(short, long, alias("show"))]
+        list: bool,
+        #[arg(short = 'y', long = "yes", alias("check"), conflicts_with("check_false"))]
+        check_true: bool,
+
+        #[arg(short = 'n', long = "no", alias("skip-check"), conflicts_with("pause_for"))]
+        check_false: bool,
+
+        #[arg(short = 'p', long = "pause_for", alias("skip-for"), value_name = "Number", conflicts_with("check_true"))]
+        pause_for: Option<i8>,
+    },
+    Completions {
+        #[arg(value_enum)]
+        shell: Shell,
+    },
 }
 
 pub async fn cli_parse() {
@@ -123,6 +144,20 @@ pub async fn cli_parse() {
             hosts,
         } => {
             let _ = request_deployment(url.as_deref(), hosts).await;
+        }
+        Commands::Setting {
+            url,
+            list,
+            check_true,
+            check_false,
+            pause_for,
+        } => {
+            let _ = settings_nixchecking(url.as_deref(), check_true, check_false, pause_for.as_ref(), list).await;
+        }
+        Commands::Completions {
+            shell,
+        } => {
+            clap_complete::generate(*shell, &mut Cli::command(), "xanterella-cli", &mut std::io::stdout());
         }
     }
 }

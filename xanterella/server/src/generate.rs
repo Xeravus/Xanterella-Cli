@@ -123,7 +123,6 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
             state: EventState::Finish,
             step: "Generated Config".to_string(),
         });
-
     });
 
     Ok((
@@ -323,14 +322,14 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
                     step: "Checking Nix Flake".to_string(),
                 });
                 true
-            },
+            }
             NixChecking::False => {
                 let _ = state.tx.send(EventFormat {
                     state: EventState::Action,
                     step: "Not checking Nix Flake".to_string(),
                 });
                 false
-            },
+            }
             NixChecking::PauseFor(time) => {
                 settings.nixchecking = if time > 1 {
                     let _ = state.tx.send(EventFormat {

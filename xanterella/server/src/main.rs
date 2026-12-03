@@ -14,16 +14,15 @@ use std::sync::Arc;
 use axum::{Json, http::StatusCode, response::IntoResponse};
 use indexmap::IndexMap;
 use prolyxena::engine::{core::NixValue, formater::core::Format};
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::{Mutex, RwLock, broadcast};
 use xanterella_core::{
-    config::{AppConfig, AppPaths},
+    config::{AppConfig, AppPaths, AppSettings, NixChecking},
     database::db::Database,
     xanterella::EventFormat,
 };
 
-use crate::{app::*, settings::settings_nix_checking};
+use crate::app::*;
 
 pub struct AppState {
     pub tx: broadcast::Sender<EventFormat>,
@@ -32,26 +31,6 @@ pub struct AppState {
     pub paths: AppPaths,
     pub lock: Arc<Mutex<()>>,
     pub settings: RwLock<AppSettings>,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct AppSettings {
-    pub nixchecking: NixChecking,
-}
-
-#[derive(Serialize, Deserialize)]
-pub enum NixChecking {
-    True,
-    False,
-    PauseFor(i8),
-}
-
-impl AppSettings {
-    pub fn default() -> Self {
-        AppSettings {
-            nixchecking: NixChecking::True,
-        }
-    }
 }
 
 #[allow(unused)]

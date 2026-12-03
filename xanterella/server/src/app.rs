@@ -32,7 +32,7 @@ use crate::{
         check_profile, create_profile, delete_profile, list_profiles, profile_add_option, profile_remove_option,
     },
     raw::{check_raw, create_raw, delete_raw, list_raw},
-    settings_nix_checking,
+    settings::{change_nix_checking, get_nix_checking},
     templates::{check_template, create_template, delete_template, list_templates},
 };
 
@@ -59,7 +59,7 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/raw/:name", get(check_raw).delete(delete_raw))
         .route("/deploy", get(deploy_all).post(deploy_selected))
         .route("/config/check", get(check_config))
-        .route("/settings/nixchecking", post(settings_nix_checking))
+        .route("/settings/nixchecking", get(get_nix_checking).post(change_nix_checking))
         .route("/generate", get(generate_config))
         .route("/wipe", get(wipe_config))
         .with_state(state)

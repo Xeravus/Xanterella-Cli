@@ -12,7 +12,7 @@ pub struct ApiSettingsNixChecking {
     pub nixchecking: NixChecking,
 }
 
-pub async fn settings_nix_checking(
+pub async fn change_nix_checking(
     State(state): State<Arc<AppState>>, Json(payload): Json<ApiSettingsNixChecking>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
@@ -30,5 +30,12 @@ pub async fn settings_nix_checking(
     Ok(Json(json!({
         "status": "success",
         "setting": "Nix Checking"
+    })))
+}
+
+pub async fn get_nix_checking(State(state): State<Arc<AppState>>) -> Result<Json<serde_json::Value>, ApiError> {
+    let settings = state.settings.write().await;
+    Ok(Json(json!({
+        "nixchecking": settings.nixchecking,
     })))
 }
