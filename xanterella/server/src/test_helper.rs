@@ -30,7 +30,7 @@ pub mod tests_utils {
             settings: tokio::sync::RwLock::new(AppSettings::default()),
             tx,
             db,
-            config,
+            config: config.into(),
             paths,
         })
     }

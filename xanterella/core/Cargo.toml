@@ -14,6 +14,8 @@ reqwest = { version = "0.13.5", features = ["json"] }
 sqlx = { version = "0.8.1", features = ["sqlite", "runtime-tokio", "macros"] }
 toml = "1.1.8"
 walkdir = "2.5.0"
+strum = { version = "0.28.0", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 
 [dev-dependencies]
 mockito = "1.6"

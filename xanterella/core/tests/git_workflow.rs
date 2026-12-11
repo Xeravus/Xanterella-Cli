@@ -97,3 +97,22 @@ async fn both_cleanliness_checks_reject_untracked_files() {
     assert!(matches!(start(dir.path(), 2).await, Err(EventsFailed::GitCheck(paths)) if paths.contains("local.txt")));
     assert_eq!(fs::read_to_string(note).unwrap(), "keep me");
 }
+
+#[tokio::test]
+async fn reset_restores_staged_files_and_allows_the_next_generation() {
+    let dir = support::TestDir::new();
+    let root = dir.path();
+    seed_remote(root);
+    let manager = start(root, 1).await.unwrap().check().await.unwrap();
+    let work = root.join("work");
+    fs::write(work.join("flake.nix"), "invalid").unwrap();
+    fs::write(work.join("generated.nix"), "{}").unwrap();
+    let staged = manager.add().await.unwrap();
+    let changed = staged.diff_check().await.unwrap().expect("expected staged changes");
+    changed.reset().await.unwrap();
+
+    assert_eq!(fs::read_to_string(work.join("flake.nix")).unwrap(), "{}");
+    assert!(!work.join("generated.nix").exists());
+    assert!(git(&work, &["status", "--porcelain"]).is_empty());
+    start(root, 2).await.unwrap().check().await.unwrap();
+}

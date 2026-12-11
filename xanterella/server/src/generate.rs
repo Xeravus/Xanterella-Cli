@@ -135,10 +135,11 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
 }
 
 pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<GenerationStatus, ApiError> {
+    let git_config = state.config.read().await;
     let git = GitManager::new(
-        state.config.repo_url.clone(),
-        state.config.config_directory.clone(),
-        state.config.repo_main_branch.clone(),
+        git_config.repo_url.clone(),
+        git_config.config_directory.clone(),
+        git_config.repo_main_branch.clone(),
     );
 
     let git = git.await.init().await.map_err(|err| {
@@ -283,12 +284,12 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         ApiError::InternalError
     })?;
 
-    clean_directory(&PathBuf::from(state.config.config_directory.clone())).await.map_err(|err| {
+    clean_directory(&PathBuf::from(git_config.config_directory.clone())).await.map_err(|err| {
         eprintln!("Generation-Fehler: Konnte den Ordner nicht säubern: {}", err);
         ApiError::InternalError
     })?;
 
-    let dst = PathBuf::from(&state.config.config_directory);
+    let dst = PathBuf::from(&git_config.config_directory);
 
     tokio::task::spawn_blocking(move || copy_closure(staging.path(), dst))
         .await
@@ -351,6 +352,10 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
 
     if to_check_or_not_to_check && check_config(State(state.clone())).await.is_err() {
         eprintln!("Generation-Fehler: Config ist fehlerhaft");
+        git.reset().await.map_err(|err| {
+            eprintln!("Generation-Error: Could restore previose Git-Index: {:#?}", err);
+            ApiError::InternalError
+        })?;
         return Err(ApiError::InternalError);
     };
     let git = git.commit("Xanterella: Changes").await.map_err(|err| {
@@ -361,12 +366,12 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         eprintln!("Generation-Fehler: Git: {:#?}", err);
         ApiError::InternalError
     })?;
-    let token = fs::read_to_string(&state.config.git_token_path).map_err(|err| {
+    let token = fs::read_to_string(&git_config.git_token_path).map_err(|err| {
         eprintln!("Generation-Error: GitHub-Token could not be extracted: {}", err);
         ApiError::InternalError
     })?;
 
-    let _git = git.pull_request(&state.config.git_provider, id, token.trim()).await.map_err(|err| {
+    let _git = git.pull_request(&git_config.git_provider, id, token.trim()).await.map_err(|err| {
         eprintln!("Generation-Error: GitHub: {:#?}", err);
         ApiError::InternalError
     })?;

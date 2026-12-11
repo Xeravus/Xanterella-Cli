@@ -27,7 +27,7 @@ use crate::app::*;
 pub struct AppState {
     pub tx: broadcast::Sender<EventFormat>,
     pub db: Database,
-    pub config: AppConfig,
+    pub config: RwLock<AppConfig>,
     pub paths: AppPaths,
     pub lock: Arc<Mutex<()>>,
     pub settings: RwLock<AppSettings>,
@@ -90,7 +90,7 @@ async fn main() {
     let state = Arc::new(AppState {
         tx,
         db,
-        config: config.clone(),
+        config: RwLock::new(config.clone()),
         paths: paths.clone(),
         lock: Arc::new(Mutex::new(())),
         settings: RwLock::new(AppSettings::default()),

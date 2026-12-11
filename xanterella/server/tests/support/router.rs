@@ -32,8 +32,8 @@ async fn request(router: &Router, method: Method, path: &str, payload: Option<Va
 async fn extracts_flake_into_sqlite_and_clears_all_resources() {
     let dir = support::TestDir::new();
     flake::write_flake(dir.path());
-    let mut state = test_state().await;
-    std::sync::Arc::get_mut(&mut state).unwrap().config.config_directory = dir.path().display().to_string();
+    let state = test_state().await;
+    state.config.write().await.config_directory = dir.path().display().to_string();
     let router = create_app(state);
     let result = request(&router, Method::GET, "/extract", None, StatusCode::OK).await;
     assert_eq!(result["status"], "success");
@@ -88,12 +88,33 @@ async fn templates_round_trip_through_router_and_database() {
 #[tokio::test]
 async fn nix_check_settings_round_trip_through_the_router() {
     let router = create_app(test_state().await);
-    let path = "/settings/nixchecking";
-    assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, json!({"nixchecking":"True"}));
+    let path = "/settings?setting=flake-check";
+    assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, json!({"flake-check":"True"}));
 
-    for mode in [json!("False"), json!({"PauseFor": 3}), json!("True")] {
-        let payload = json!({"nixchecking": mode});
-        request(&router, Method::POST, path, Some(payload.clone()), StatusCode::OK).await;
-        assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, payload);
+    for mode in [json!("False"), json!({"PauseFor":1}), json!({"PauseFor":255}), json!("True")] {
+        let value = json!({"flake-check": mode});
+        request(&router, Method::POST, "/settings", Some(json!({"setting":value})), StatusCode::OK).await;
+        assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, value);
     }
+}
+
+#[tokio::test]
+async fn zero_pause_is_rejected_without_changing_the_previous_setting() {
+    let router = create_app(test_state().await);
+    let value = json!({"flake-check":{"PauseFor":2}});
+    request(&router, Method::POST, "/settings", Some(json!({"setting": value})), StatusCode::OK).await;
+    let invalid = json!({"setting":{"flake-check":{"PauseFor":0}}});
+    request(&router, Method::POST, "/settings", Some(invalid), StatusCode::BAD_REQUEST).await;
+    assert_eq!(request(&router, Method::GET, "/settings?setting=flake-check", None, StatusCode::OK).await, value);
+}
+
+#[tokio::test]
+async fn git_provider_is_read_only() {
+    let router = create_app(test_state().await);
+    let path = "/settings?setting=git-provider";
+    let original = request(&router, Method::GET, path, None, StatusCode::OK).await;
+    assert_eq!(original, json!({"git-provider":"github"}));
+    let change = json!({"setting":{"git-provider":{"gitlab":{"api_url":"https://example.invalid", "project_id":42}}}});
+    request(&router, Method::POST, "/settings", Some(change), StatusCode::NOT_FOUND).await;
+    assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, original);
 }

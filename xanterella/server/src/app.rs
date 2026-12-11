@@ -32,7 +32,7 @@ use crate::{
         check_profile, create_profile, delete_profile, list_profiles, profile_add_option, profile_remove_option,
     },
     raw::{check_raw, create_raw, delete_raw, list_raw},
-    settings::{change_nix_checking, get_nix_checking},
+    settings::{change_setting, get_setting},
     templates::{check_template, create_template, delete_template, list_templates},
 };
 
@@ -59,7 +59,7 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/raw/:name", get(check_raw).delete(delete_raw))
         .route("/deploy", get(deploy_all).post(deploy_selected))
         .route("/config/check", get(check_config))
-        .route("/settings/nixchecking", get(get_nix_checking).post(change_nix_checking))
+        .route("/settings", get(get_setting).post(change_setting))
         .route("/generate", get(generate_config))
         .route("/wipe", get(wipe_config))
         .with_state(state)
@@ -99,7 +99,8 @@ pub async fn get_ping(State(state): State<Arc<AppState>>, Path(ip): Path<String>
 }
 
 pub async fn wipe_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
-    match remove_dir_all(&state.config.config_directory) {
+    let config = state.config.read().await;
+    match remove_dir_all(&config.config_directory) {
         Ok(_) => Ok(Json(json!({
             "wipe": "success"
         }))),
@@ -123,7 +124,8 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
         step: "Extract of Files".to_string(),
     });
 
-    let mut fs_data = FsData::new(&state.config.config_directory);
+    let config = state.config.read().await;
+    let mut fs_data = FsData::new(&config.config_directory);
     fs_data.load().map_err(|err| {
         eprintln!("Extractions-Fehler: VFS Init Fehler: '{}'", err);
         ApiError::InternalError

@@ -26,6 +26,12 @@ pub enum Branches {
     Main,
     Xanterella,
 }
+
+#[derive(strum::EnumDiscriminants)]
+#[strum_discriminants(name(GitServerName))]
+#[strum_discriminants(derive(clap::ValueEnum))]
+#[strum_discriminants(value(rename_all = "lower"))]
+#[strum_discriminants(derive(Serialize, Deserialize))]
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum GitServer {
@@ -323,6 +329,19 @@ impl GitManager<Diffed> {
             main_br: self.main_br,
             state: Commited,
         })
+    }
+
+    pub async fn reset(self) -> Result<(), EventsFailed> {
+        let restore = Command::new("git")
+            .args(["restore", "--source=HEAD", "--staged", "--worktree", "--", "."])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !restore.status.success() {
+            return Err(EventsFailed::GitReset(String::from_utf8_lossy(&restore.stderr).to_string()));
+        }
+        Ok(())
     }
 }
 

@@ -128,10 +128,30 @@ pub struct AppSettings {
 }
 
 #[derive(Serialize, Deserialize)]
+pub struct AppSettingsGet {
+    pub setting: SettingKey,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct AppSettingsChange {
+    pub setting: SettingValue,
+}
+
+#[derive(Serialize, Deserialize, strum::EnumDiscriminants)]
+#[serde(rename_all = "kebab-case")]
+#[strum_discriminants(name(SettingKey))]
+#[strum_discriminants(derive(Serialize, Deserialize))]
+#[strum_discriminants(serde(rename_all = "kebab-case"))]
+pub enum SettingValue {
+    FlakeCheck(NixChecking),
+    GitProvider(GitServer),
+}
+
+#[derive(Serialize, Deserialize, Clone)]
 pub enum NixChecking {
     True,
     False,
-    PauseFor(i8),
+    PauseFor(u8),
 }
 
 impl AppSettings {
