@@ -4,7 +4,7 @@ pub mod tests_utils {
 
     use tokio::sync::broadcast;
     use xanterella_core::{
-        config::{AppConfig, AppPaths},
+        config::{AppConfig, AppPaths, AppSettings},
         database::db::Database,
     };
 
@@ -27,9 +27,10 @@ pub mod tests_utils {
         };
         Arc::new(AppState {
             lock: Default::default(),
+            settings: tokio::sync::RwLock::new(AppSettings::default()),
             tx,
             db,
-            config,
+            config: config.into(),
             paths,
         })
     }

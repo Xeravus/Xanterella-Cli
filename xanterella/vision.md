@@ -1,6 +1,20 @@
 # Xanterella Ecosystem - Entwicklungs-Roadmap
 
-Diese Roadmap basiert auf der geplanten Architektur (Server, Web, Caching, Homelab-Integration) und dem aktuellen Code-Stand. Sie ist chronologisch nach Abhängigkeiten und architektonischen Knotenpunkten sortiert.
+## Wo ich stehe · 3. Dezember 2026
+
+Ich kann meine Nix-Konfiguration importieren, aus SQLite neu generieren und die Änderungen als PR gegen meinen Hauptbranch prüfen. Auf GitHub habe ich den Ablauf selbst benutzt. Für Forgejo und GitLab sind die API-Anbindungen implementiert. Lokale Integrationstests prüfen die Requests und die Reaktion auf abgelehnte Anfragen. [Git-Anbindungen](core/src/git.rs) · [Anbietertests](core/tests/git_providers.rs)
+
+Das CLI liest Serveradresse und Importverzeichnis aus der Config, erzeugt Shell-Completions und kann den Flake-Check aktivieren, deaktivieren oder für mehrere Durchläufe pausieren. Beim letzten Testlauf bestanden **94 Tests** mit **69,77 % Zeilenabdeckung**. Mein Zielbereich bleibt 60–80 %, die CI-Untergrenze liegt bei 60 %. [CLI](cli/src/commands.rs) · [Settings](server/src/settings.rs)
+
+## Meine nächsten Backend-Schritte
+
+- [ ] **Erneut generieren können, nachdem ein Flake-Check fehlschlägt.** Heute liegen die Änderungen beim Check schon im Git-Index. Der nächste Lauf verlangt einen sauberen Checkout. Mein Regressionstest soll zeigen, dass nach einem fehlerhaften Lauf eine korrigierte Generation im selben Arbeitsverzeichnis gelingt und manuelle Änderungen erhalten bleiben. [Generierung](server/src/generate.rs) · [Git-Workflow-Tests](core/tests/git_workflow.rs)
+- [ ] **Fehler und Logging an einem Ablauf vereinheitlichen.** Beim Erstellen eines PR anfangen: Der Core gibt den konkreten Anbieterfehler zurück, der Hintergrundjob protokolliert einmal die Ursache mit Generation-ID und speichert den Status. Danach das Muster auf weitere Schritte übertragen. [Fehlertypen](core/src/result.rs)
+- [ ] **Forgejo und GitLab praktisch erproben.** Pro Anbieter aus einer Generation einen Vorschlag im Testrepo öffnen und Zielbranch sowie Diff prüfen.
+- [ ] **Im eigenen CLI-Update mehr Rückmeldung geben.** Beim Start die Generation-ID anzeigen, den Status über die ID abfragen und bei abgelehnten Requests einen Fehler-Exitcode liefern. Auch beim Ändern der Settings den HTTP-Status prüfen.
+- [ ] **Vor der Freigabe im LAN den Zugriff regeln.** Für den eigenen Test einen separaten Checkout verwenden. Den Zugriff auf verändernde Endpunkte wie `/wipe` vor dem Netzwerkbetrieb absichern.
+
+**Für später:** Manuelle Änderungen aus dem Hauptbranch zurück in die Datenbank übernehmen. Bis dahin prüfe ich den PR-Diff vor dem Merge. Das Web-Dashboard greife ich wieder auf, wenn ich React lerne. Für Übungen zu Traits, Generics und Ownership habe ich meine [Rust-Lernroadmap](Roadmap.md).
 
 ## Phase 1: Backend Foundation & API (Server) - *Größtenteils Abgeschlossen*
 Der Kern der Datenhaltung und die Schnittstelle zum Dateisystem (Prolyxena).
@@ -60,11 +74,11 @@ Der Übergang von der Datenbank in das Dateisystem und die Versionskontrolle.
   - [x] Schreiben der Raw-Files (Binärdaten 1:1 auf die Disk dumpen).
   - [ ] Frontend: "Apply Changes" Button, der den Endpunkt triggert.
 - [x] **Git & Versionskontrolle**
-  - [x] Nach `std::fs::write` in der Generate-Schleife: Automatisches `git add .`.
-  - [x] Automatisches `git commit -m "chore: auto-generated config update"`.
+  - [x] Pro Generation vom aktuellen Remote-Hauptbranch abzweigen, die generierten Dateien übernehmen und Änderungen stagen.
+  - [x] Bei leerem Diff den Status `Unchanged` speichern. Bei Änderungen nach dem optionalen Flake-Check committen, den Generation-Branch pushen und einen Pull- oder Merge-Request öffnen.
 - [ ] **Nix Flake Check & Rollback**
-  - [x] Führe `nix flake check` nach dem Commit aus.
-  - [ ] Bei Fehler: Automatisches `git reset --hard HEAD~1` (Rollback) und Fehlermeldung via SSE an das Frontend senden.
+  - [x] Bei aktiviertem Check die generierte Flake vor dem Commit prüfen. Bei einem Fehler den Lauf als `Failed` speichern.
+  - [ ] Nach einem fehlgeschlagenen Check den Checkout für den nächsten Lauf nutzbar machen und die Fehlerursache über SSE sichtbar machen.
 
 ## Phase 5: Remote Deployment Status & Installation
 Das tatsächliche Ausrollen der Config auf die Server.

@@ -1,11 +1,20 @@
-use clap::{Parser, Subcommand};
-use xanterella_core::{Xanterella, XanterellaInstall, xanterella::RealCommandRunner};
+use clap::{CommandFactory, Parser, Subcommand, value_parser};
+use clap_complete::Shell;
+use xanterella_core::{
+    Xanterella, XanterellaInstall,
+    config::{
+        NixChecking::{False, PauseFor, True},
+        SettingKey, SettingValue,
+    },
+    xanterella::RealCommandRunner,
+};
 
 use crate::{
     execute::*,
     server::{
         import::import,
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
+        settings::{change_setting, get_setting},
     },
 };
 
@@ -68,6 +77,54 @@ pub enum Commands {
 
         hosts: Vec<String>,
     },
+    #[command(alias = "setting")]
+    Settings {
+        #[arg(short, long)]
+        url: Option<String>,
+
+        #[command(subcommand)]
+        action: CommandsSettingsActions,
+    },
+    Completions {
+        #[arg(value_enum)]
+        shell: Shell,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActions {
+    Show {
+        #[command(subcommand)]
+        setting: CommandsSettingsActionsShow,
+    },
+    Change {
+        #[command(subcommand)]
+        setting: CommandsSettingsActionsChange,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActionsShow {
+    FlakeCheck,
+    GitProvider,
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActionsChange {
+    FlakeCheck {
+        #[command(subcommand)]
+        action: CommandsSettingsActionsChangeFlakeCheck,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActionsChangeFlakeCheck {
+    Enable,
+    Disable,
+    Pause {
+        #[arg(value_parser = value_parser!(u8).range(1..))]
+        runs: u8,
+    },
 }
 
 pub async fn cli_parse() {
@@ -123,6 +180,45 @@ pub async fn cli_parse() {
             hosts,
         } => {
             let _ = request_deployment(url.as_deref(), hosts).await;
+        }
+        Commands::Settings {
+            url,
+            action,
+        } => match &action {
+            CommandsSettingsActions::Show {
+                setting,
+            } => match &setting {
+                CommandsSettingsActionsShow::FlakeCheck => {
+                    let _ = get_setting(url.as_deref(), SettingKey::FlakeCheck).await;
+                }
+                CommandsSettingsActionsShow::GitProvider => {
+                    let _ = get_setting(url.as_deref(), SettingKey::GitProvider).await;
+                }
+            },
+            CommandsSettingsActions::Change {
+                setting,
+            } => match &setting {
+                CommandsSettingsActionsChange::FlakeCheck {
+                    action,
+                } => match &action {
+                    CommandsSettingsActionsChangeFlakeCheck::Enable => {
+                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(True)).await;
+                    }
+                    CommandsSettingsActionsChangeFlakeCheck::Disable => {
+                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(False)).await;
+                    }
+                    CommandsSettingsActionsChangeFlakeCheck::Pause {
+                        runs,
+                    } => {
+                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(PauseFor(*runs))).await;
+                    }
+                },
+            },
+        },
+        Commands::Completions {
+            shell,
+        } => {
+            clap_complete::generate(*shell, &mut Cli::command(), "xanterella-cli", &mut std::io::stdout());
         }
     }
 }

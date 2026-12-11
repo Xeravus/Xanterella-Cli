@@ -20,6 +20,7 @@ pub enum EventState {
     Run,
     Finish,
     Failed,
+    Action,
 }
 
 #[cfg_attr(test, mockall::automock)]
