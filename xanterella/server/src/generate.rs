@@ -19,8 +19,11 @@ use xanterella_core::{
 };
 
 use crate::{
-    ApiError, AppState, NixChecking, config::check_config, hosts::HostsResponse, modules::ModulesResponse,
-    profiles::ProfilesResponse, templates::TemplatesResponse,
+    ApiError, AppState, NixChecking,
+    config::check_config,
+    creation::{
+        hosts::HostsResponse, modules::ModulesResponse, profiles::ProfilesResponse, templates::TemplatesResponse,
+    },
 };
 
 pub trait FormatHosts {

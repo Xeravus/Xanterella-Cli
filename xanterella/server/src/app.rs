@@ -21,19 +21,21 @@ use xanterella_core::{
 use crate::{
     ApiError, AppState,
     config::check_config,
+    creation::{
+        hosts::{
+            check_host, create_host, delete_host, host_add_option, host_add_profile, host_remove_option,
+            host_remove_profile, list_hosts,
+        },
+        modules::{check_modul, create_modul, delete_modul, list_modules},
+        profiles::{
+            check_profile, create_profile, delete_profile, list_profiles, profile_add_option, profile_remove_option,
+        },
+        raw::{check_raw, create_raw, delete_raw, list_raw},
+        templates::{check_template, create_template, delete_template, list_templates},
+    },
     deploy::{deploy_all, deploy_selected},
     generate::generate_config,
-    hosts::{
-        check_host, create_host, delete_host, host_add_option, host_add_profile, host_remove_option,
-        host_remove_profile, list_hosts,
-    },
-    modules::{check_modul, create_modul, delete_modul, list_modules},
-    profiles::{
-        check_profile, create_profile, delete_profile, list_profiles, profile_add_option, profile_remove_option,
-    },
-    raw::{check_raw, create_raw, delete_raw, list_raw},
     settings::{change_setting, get_setting},
-    templates::{check_template, create_template, delete_template, list_templates},
 };
 
 pub fn create_app(state: Arc<AppState>) -> Router {
