@@ -1,11 +1,20 @@
-use clap::{Parser, Subcommand};
-use xanterella_core::{Xanterella, XanterellaInstall, xanterella::RealCommandRunner};
+use clap::{CommandFactory, Parser, Subcommand, value_parser};
+use clap_complete::Shell;
+use xanterella_core::{
+    Xanterella, XanterellaInstall,
+    config::{
+        NixChecking::{False, PauseFor, True},
+        SettingKey, SettingValue,
+    },
+    xanterella::RealCommandRunner,
+};
 
 use crate::{
     execute::*,
     server::{
-        import::{import_all, import_hosts, import_modules, import_profiles, import_raw, import_templates},
+        import::import,
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
+        settings::{change_setting, get_setting},
     },
 };
 
@@ -23,7 +32,8 @@ pub enum Commands {
         ip: String,
     },
     Extract {
-        flake: String,
+        #[arg(short, long)]
+        flake: Option<String>,
     },
     Import {
         #[arg(short = 'H', long)]
@@ -39,24 +49,81 @@ pub enum Commands {
         #[arg(short, long)]
         all: bool,
 
-        flake: String,
-        url: String,
+        #[arg(short, long)]
+        flake: Option<String>,
+
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Clear {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Generate {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Wipe {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Check {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
     },
     Deploy {
-        url: String,
+        #[arg(short, long)]
+        url: Option<String>,
+
         hosts: Vec<String>,
+    },
+    #[command(alias = "setting")]
+    Settings {
+        #[arg(short, long)]
+        url: Option<String>,
+
+        #[command(subcommand)]
+        action: CommandsSettingsActions,
+    },
+    Completions {
+        #[arg(value_enum)]
+        shell: Shell,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActions {
+    Show {
+        #[command(subcommand)]
+        setting: CommandsSettingsActionsShow,
+    },
+    Change {
+        #[command(subcommand)]
+        setting: CommandsSettingsActionsChange,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActionsShow {
+    FlakeCheck,
+    GitProvider,
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActionsChange {
+    FlakeCheck {
+        #[command(subcommand)]
+        action: CommandsSettingsActionsChangeFlakeCheck,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandsSettingsActionsChangeFlakeCheck {
+    Enable,
+    Disable,
+    Pause {
+        #[arg(value_parser = value_parser!(u8).range(1..))]
+        runs: u8,
     },
 }
 
@@ -74,7 +141,7 @@ pub async fn cli_parse() {
         Commands::Extract {
             flake,
         } => {
-            execute_extract(flake).await;
+            execute_extract(flake.as_deref()).await;
         }
         Commands::Import {
             flake,
@@ -84,47 +151,74 @@ pub async fn cli_parse() {
             modules,
             templates,
             raw,
-            all: _,
+            all,
         } => {
-            if *hosts {
-                import_hosts(flake, url).await;
-            } else if *profiles {
-                import_profiles(flake, url).await;
-            } else if *modules {
-                import_modules(flake, url).await;
-            } else if *templates {
-                import_templates(flake, url).await;
-            } else if *raw {
-                import_raw(flake, url).await;
-            } else {
-                import_all(flake, url).await;
-            }
+            import(flake.as_deref(), url.as_deref(), hosts, profiles, modules, templates, raw, all).await;
         }
         Commands::Clear {
             url,
         } => {
-            let _ = request_clear(url).await;
+            let _ = request_clear(url.as_deref()).await;
         }
         Commands::Generate {
             url,
         } => {
-            let _ = request_generate(url).await;
+            let _ = request_generate(url.as_deref()).await;
         }
         Commands::Wipe {
             url,
         } => {
-            let _ = request_wipe(url).await;
+            let _ = request_wipe(url.as_deref()).await;
         }
         Commands::Check {
             url,
         } => {
-            let _ = request_check(url).await;
+            let _ = request_check(url.as_deref()).await;
         }
         Commands::Deploy {
             url,
             hosts,
         } => {
-            let _ = request_deployment(url, hosts).await;
+            let _ = request_deployment(url.as_deref(), hosts).await;
+        }
+        Commands::Settings {
+            url,
+            action,
+        } => match &action {
+            CommandsSettingsActions::Show {
+                setting,
+            } => match &setting {
+                CommandsSettingsActionsShow::FlakeCheck => {
+                    let _ = get_setting(url.as_deref(), SettingKey::FlakeCheck).await;
+                }
+                CommandsSettingsActionsShow::GitProvider => {
+                    let _ = get_setting(url.as_deref(), SettingKey::GitProvider).await;
+                }
+            },
+            CommandsSettingsActions::Change {
+                setting,
+            } => match &setting {
+                CommandsSettingsActionsChange::FlakeCheck {
+                    action,
+                } => match &action {
+                    CommandsSettingsActionsChangeFlakeCheck::Enable => {
+                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(True)).await;
+                    }
+                    CommandsSettingsActionsChangeFlakeCheck::Disable => {
+                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(False)).await;
+                    }
+                    CommandsSettingsActionsChangeFlakeCheck::Pause {
+                        runs,
+                    } => {
+                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(PauseFor(*runs))).await;
+                    }
+                },
+            },
+        },
+        Commands::Completions {
+            shell,
+        } => {
+            clap_complete::generate(*shell, &mut Cli::command(), "xanterella-cli", &mut std::io::stdout());
         }
     }
 }

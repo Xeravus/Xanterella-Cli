@@ -7,6 +7,15 @@ use sqlx::{
     types::Json,
 };
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(rename_all = "lowercase")]
+pub enum GenerationStatus {
+    Started,
+    Failed,
+    Unchanged,
+    Finished,
+}
+
 #[derive(Debug, Clone)]
 pub struct Database {
     pub pool: SqlitePool,
@@ -61,10 +70,19 @@ pub struct DBRaw {
     pub readable: bool,
 }
 
+#[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
+pub struct DBGeneration {
+    pub id: i64,
+    pub date: i64,
+    pub status: GenerationStatus,
+}
+
 impl Database {
     pub async fn init(db_url: &str) -> Result<Self, sqlx::Error> {
         let pool = SqlitePoolOptions::new().max_connections(5).connect(db_url).await?;
+        eprintln!("Doing migrations");
         sqlx::migrate!("../migrations/").run(&pool).await?;
+        eprintln!("Migrations done");
 
         Ok(Self {
             pool,

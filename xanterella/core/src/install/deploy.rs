@@ -7,7 +7,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         self.xanterella.log_event(Events::RunNixBuild);
 
         if !self.xanterella.debug {
-            let dir = &self.xanterella.load_config().target_directory;
+            let dir = &self.xanterella.load_config().config_directory;
             let cmd = self
                 .xanterella
                 .execute("nix", &["build", ".#nixosConfigurations.crylia.config.system.build.toplevel"], dir)
@@ -32,7 +32,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         );
 
         if !self.xanterella.debug {
-            let dir = &self.xanterella.load_config().target_directory;
+            let dir = &self.xanterella.load_config().config_directory;
             let cmd = self
                 .xanterella
                 .execute("sh", &["-c", &fast_cmd], dir)
@@ -51,8 +51,8 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         self.xanterella.log_event(Events::RunCreateProfile);
 
         if !self.xanterella.debug {
-            let _dir = &self.xanterella.load_config().target_directory;
-            let sys_path = fs::read_link(format!("{}/result", self.xanterella.load_config().target_directory))
+            let _dir = &self.xanterella.load_config().config_directory;
+            let sys_path = fs::read_link(format!("{}/result", self.xanterella.load_config().config_directory))
                 .map_err(|err| EventsFailed::ReadSymLink(err.to_string()))?
                 .to_string_lossy()
                 .into_owned();

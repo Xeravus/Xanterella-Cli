@@ -41,17 +41,33 @@
           cargo-audit
           cargo-machete
 
+          nodejs
+          typescript-language-server
+          biome
+
           alejandra
           openssh
           util-linux
           iputils
           parted
+          git
+          gh
           dosfstools
           e2fsprogs
+          (pkgs.writeShellScriptBin "c" ''
+            exec cargo "$@"
+          '')
         ];
         nativeBuildInputs = [
           pkgs.pkg-config
+          pkgs.installShellFiles
         ];
+        postInstall = ''
+          installShellCompletion --cmd xanterella-cli \
+            --zsh <("$out/bin/xanterella-cli" completions zsh) \
+            --bash <("$out/bin/xanterella-cli" completions bash)
+        '';
+
         env.RUST_SRC_PATH = "${rust-nightly}/lib/rustlib/src/rust/library";
       };
       prolyxena = pkgs.mkShell {
