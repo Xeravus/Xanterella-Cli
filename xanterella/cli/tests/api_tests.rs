@@ -161,3 +161,28 @@ async fn test_request_deployment_failed_all() {
     mock.assert_async().await;
     assert!(result.is_err());
 }
+
+#[tokio::test]
+async fn cli_pause_accepts_full_u8_range_and_rejects_zero() {
+    let mut server = Server::new_async().await;
+    let request = server
+        .mock("POST", "/settings")
+        .match_body(Json(json!({"setting":{"flake-check":{"PauseFor":255}}})))
+        .create_async()
+        .await;
+
+    for runs in ["255", "0", "256"] {
+        let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_xanterella-cli"))
+            .args(["settings", "--url", &server.host_with_port(), "change", "flake-check", "pause", runs])
+            .output()
+            .await
+            .unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(if runs == "255" { 0 } else { 2 }),
+            "pause {runs}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    request.assert_async().await;
+}

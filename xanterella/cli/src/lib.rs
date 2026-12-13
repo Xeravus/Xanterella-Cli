@@ -27,3 +27,7 @@ pub(crate) async fn get_flake(flake: Option<&str>) -> String {
         config.import_directory
     }
 }
+
+pub(crate) fn return_err(err: reqwest::Error) {
+    println!("Error while sending Request: {}", err);
+}

@@ -1,6 +1,7 @@
 use std::process;
 
 use prolyxena::engine::lexer::vfs::FsData;
+use reqwest::Client;
 use serde::Serialize;
 use xanterella_core::prolyxena::{CreateHost, CreateModul, CreateProfile, CreateRaw, CreateTemplate, Nixtractor};
 
@@ -162,7 +163,7 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str) -> Result<(), Box<dyn 
         return Ok(());
     }
 
-    let client = reqwest::Client::new();
+    let client = Client::new();
     let full_url = format!("http://{}{}", url, I::ENDPOINT);
     for i in data {
         let response = client.post(&full_url).json(&i).send().await?;

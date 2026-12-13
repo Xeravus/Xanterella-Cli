@@ -4,6 +4,10 @@ use std::{
     process::Command,
 };
 
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
 use crate::EventsFailed;
 
 pub struct Initial;
@@ -21,6 +25,27 @@ pub struct Requested;
 pub enum Branches {
     Main,
     Xanterella,
+}
+
+#[derive(strum::EnumDiscriminants)]
+#[strum_discriminants(name(GitServerName))]
+#[strum_discriminants(derive(clap::ValueEnum))]
+#[strum_discriminants(value(rename_all = "lower"))]
+#[strum_discriminants(derive(Serialize, Deserialize))]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GitServer {
+    #[default]
+    GitHub,
+    Forgejo {
+        api_url: String,
+        owner: String,
+        repo: String,
+    },
+    GitLab {
+        api_url: String,
+        project_id: u64,
+    },
 }
 
 pub struct GitManager<State> {
@@ -305,6 +330,19 @@ impl GitManager<Diffed> {
             state: Commited,
         })
     }
+
+    pub async fn reset(self) -> Result<(), EventsFailed> {
+        let restore = Command::new("git")
+            .args(["restore", "--source=HEAD", "--staged", "--worktree", "--", "."])
+            .current_dir(&self.directory)
+            .output()
+            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
+        if !restore.status.success() {
+            return Err(EventsFailed::GitReset(String::from_utf8_lossy(&restore.stderr).to_string()));
+        }
+        Ok(())
+    }
 }
 
 impl GitManager<Commited> {
@@ -328,34 +366,96 @@ impl GitManager<Commited> {
 }
 
 impl GitManager<Pushed> {
-    pub async fn pull_request(self, id: i64, token: &str) -> Result<GitManager<Requested>, EventsFailed> {
+    pub async fn pull_request(
+        self, provider: &GitServer, id: i64, token: &str,
+    ) -> Result<GitManager<Requested>, EventsFailed> {
         let head = format!("Xanterella/Generation-{}", id);
         let title = format!("Xanterella: Generation {}", id);
-        let request = Command::new("gh")
-            .args([
-                "pr",
-                "create",
-                "--base",
-                &self.main_br,
-                "--head",
-                &head,
-                "--title",
-                &title,
-                "--body",
-                "Von Xanterella erstellter Konfigurationsvorschlag",
-                "-a",
-                "@me",
-                "-l",
-                "Xanterella",
-            ])
-            .current_dir(&self.directory)
-            .env("GH_TOKEN", token)
-            .output()
-            .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+        let body = "Von Xanterella erstellter Konfigurationsvorschlag".to_string();
+        match &provider {
+            GitServer::GitHub => {
+                let request = Command::new("gh")
+                    .args([
+                        "pr",
+                        "create",
+                        "--base",
+                        &self.main_br,
+                        "--head",
+                        &head,
+                        "--title",
+                        &title,
+                        "--body",
+                        &body,
+                    ])
+                    .current_dir(&self.directory)
+                    .env("GH_TOKEN", token)
+                    .output()
+                    .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+                if !request.status.success() {
+                    return Err(EventsFailed::GitHubRequest(String::from_utf8_lossy(&request.stderr).to_string()));
+                }
+            }
+            GitServer::Forgejo {
+                api_url,
+                owner,
+                repo,
+            } => {
+                let url = format!("{}/repos/{}/{}/pulls", api_url.trim_end_matches('/'), owner, repo);
+                let client = Client::new();
+                let response = client
+                    .post(url)
+                    .header("Authorization", format!("token {}", token))
+                    .json(&json!({
+                        "head": head,
+                        "base": self.main_br,
+                        "title": title,
+                        "body": body,
+                    }))
+                    .send()
+                    .await
+                    .map_err(|err| {
+                        eprintln!("Git-Forgejo: Could not create Pull Request: {}", err);
+                        EventsFailed::GitForgejoRequest(err.to_string())
+                    })?;
 
-        if !request.status.success() {
-            return Err(EventsFailed::GitHubRequest(String::from_utf8_lossy(&request.stderr).to_string()));
+                if !response.status().is_success() {
+                    eprintln!("Git-Forgejo: Could not create Pull Request");
+                    return Err(EventsFailed::GitForgejoRequest(
+                        response.text().await.expect("Git-Forgejo: Could not interprete Error"),
+                    ));
+                }
+            }
+            GitServer::GitLab {
+                api_url,
+                project_id,
+            } => {
+                let url = format!("{}/projects/{project_id}/merge_requests", api_url.trim_end_matches('/'));
+                let client = Client::new();
+                let response = client
+                    .post(url)
+                    .header("PRIVATE-TOKEN", token)
+                    .json(&json!({
+                        "source_branch": head,
+                        "target_branch": self.main_br,
+                        "title": title,
+                        "description": body,
+                    }))
+                    .send()
+                    .await
+                    .map_err(|err| {
+                        eprintln!("GitLab: Could not create Merge Request: {}", err);
+                        EventsFailed::GitLabRequest(err.to_string())
+                    })?;
+
+                if !response.status().is_success() {
+                    eprintln!("GitLab: Could not create Merge Request");
+                    return Err(EventsFailed::GitLabRequest(
+                        response.text().await.expect("GitLab: Could not interprete Error"),
+                    ));
+                }
+            }
         }
+
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,

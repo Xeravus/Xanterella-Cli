@@ -60,7 +60,14 @@
         ];
         nativeBuildInputs = [
           pkgs.pkg-config
+          pkgs.installShellFiles
         ];
+        postInstall = ''
+          installShellCompletion --cmd xanterella-cli \
+            --zsh <("$out/bin/xanterella-cli" completions zsh) \
+            --bash <("$out/bin/xanterella-cli" completions bash)
+        '';
+
         env.RUST_SRC_PATH = "${rust-nightly}/lib/rustlib/src/rust/library";
       };
       prolyxena = pkgs.mkShell {

@@ -33,6 +33,8 @@ pub enum EventsFailed {
     GitReset(String),
     GitPush(String),
     GitHubRequest(String),
+    GitForgejoRequest(String),
+    GitLabRequest(String),
 
     /// utils/Check.rs
     CheckNix(String),

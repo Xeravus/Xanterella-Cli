@@ -1,7 +1,7 @@
 use reqwest::Client;
 use serde_json::json;
 
-use crate::get_url;
+use crate::{get_url, return_err};
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_clear(url: Option<&str>) -> Result<(), ()> {
@@ -10,7 +10,9 @@ pub async fn request_clear(url: Option<&str>) -> Result<(), ()> {
         .get(format!("http://{}/clear", get_url(url).await))
         .send()
         .await
-        .expect("Fehler beim senden der Request");
+        .map_err(return_err)?
+        .error_for_status()
+        .map_err(return_err)?;
     if response.status().is_success() {
         println!("DB geleert");
         Ok(())
@@ -27,7 +29,9 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
         .get(format!("http://{}/generate", get_url(url).await))
         .send()
         .await
-        .expect("Fehler beim senden der Request");
+        .map_err(return_err)?
+        .error_for_status()
+        .map_err(return_err)?;
     if response.status().is_success() {
         println!("Config generiert");
         Ok(())
@@ -40,8 +44,13 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
 #[allow(clippy::result_unit_err)]
 pub async fn request_wipe(url: Option<&str>) -> Result<(), ()> {
     let client = Client::new();
-    let response =
-        client.get(format!("http://{}/wipe", get_url(url).await)).send().await.expect("Fehler beim senden der Request");
+    let response = client
+        .get(format!("http://{}/wipe", get_url(url).await))
+        .send()
+        .await
+        .map_err(return_err)?
+        .error_for_status()
+        .map_err(return_err)?;
     if response.status().is_success() {
         println!("Config gelöscht");
         Ok(())
@@ -58,7 +67,9 @@ pub async fn request_check(url: Option<&str>) -> Result<(), ()> {
         .get(format!("http://{}/config/check", get_url(url).await))
         .send()
         .await
-        .expect("Fehler beim senden der Request");
+        .map_err(return_err)?
+        .error_for_status()
+        .map_err(return_err)?;
     if response.status().is_success() {
         println!("Config gecheckt");
         Ok(())
@@ -74,7 +85,7 @@ pub async fn request_deployment<T: AsRef<str>>(url: Option<&str>, hosts: &[T]) -
     let base_url = format!("http://{}/deploy", get_url(url).await);
     let response = if hosts.is_empty() {
         println!("Sende Deployment für alle Hosts");
-        client.get(base_url).send().await.expect("Fehler beim senden der Request")
+        client.get(base_url).send().await.map_err(return_err)?
     } else {
         let hosts_vec: Vec<&str> = hosts.iter().map(|s| s.as_ref()).collect();
         println!("Sende Deployment für Hosts: {:?}", hosts_vec);
@@ -82,7 +93,7 @@ pub async fn request_deployment<T: AsRef<str>>(url: Option<&str>, hosts: &[T]) -
             "hosts": hosts_vec
         });
 
-        client.post(base_url).json(&payload).send().await.expect("Fehler beim senden der Request")
+        client.post(base_url).json(&payload).send().await.map_err(return_err)?
     };
 
     if response.status().is_success() {
