@@ -22,6 +22,7 @@ use crate::{
     ApiError, AppState,
     config::check_config,
     creation::{
+        generation::{check_generation, create_generation, list_generations, update_generation},
         hosts::{
             check_host, create_host, delete_host, host_add_option, host_add_profile, host_remove_option,
             host_remove_profile, list_hosts,
@@ -59,6 +60,9 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/templates/:name", get(check_template).delete(delete_template))
         .route("/raw", get(list_raw).post(create_raw))
         .route("/raw/:name", get(check_raw).delete(delete_raw))
+        .route("/generations", get(create_generation).post(update_generation))
+        .route("/generations/:id", get(check_generation))
+        .route("/generations/list", get(list_generations))
         .route("/deploy", get(deploy_all).post(deploy_selected))
         .route("/config/check", get(check_config))
         .route("/settings", get(get_setting).post(change_setting))

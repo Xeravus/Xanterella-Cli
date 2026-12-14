@@ -20,14 +20,18 @@ impl Database {
             .await
     }
 
+    pub async fn get_last_generation(&self) -> Result<Option<i64>, sqlx::Error> {
+        sqlx::query_scalar("SELECT id FROM generation ORDER BY id DESC LIMIT 1").fetch_optional(&self.pool).await
+    }
+
     pub async fn list_generations(&self) -> Result<Vec<DBGeneration>, sqlx::Error> {
         sqlx::query_as("SELECT id, created_at AS date, status FROM generation ORDER BY id DESC")
             .fetch_all(&self.pool)
             .await
     }
 
-    pub async fn update_generation_status(&self, id: i64, status: GenerationStatus) -> Result<u64, sqlx::Error> {
-        let result = sqlx::query("UPDATE generation SET status = ? WHERE id = ?")
+    pub async fn update_generation_status(&self, id: i64, status: &GenerationStatus) -> Result<u64, sqlx::Error> {
+        let result = sqlx::query("UPDATE generation SET status = ? WHERE id = ? AND status = 'started'")
             .bind(status)
             .bind(id)
             .execute(&self.pool)
@@ -61,14 +65,14 @@ mod tests {
         for status in [GenerationStatus::Failed, GenerationStatus::Unchanged, GenerationStatus::Finished] {
             // Each outcome belongs to a separate run.
             let run = db.add_generation().await.unwrap();
-            assert_eq!(db.update_generation_status(run, status.clone()).await.unwrap(), 1);
+            assert_eq!(db.update_generation_status(run, &status.clone()).await.unwrap(), 1);
             let saved = db.get_generation(run).await.unwrap().unwrap();
             assert_eq!(saved.status, status);
         }
         assert_eq!(db.delete_generation(id).await.unwrap(), 1);
         assert!(db.get_generation(id).await.unwrap().is_none());
         assert_eq!(db.delete_generation(id).await.unwrap(), 0);
-        assert_eq!(db.update_generation_status(id, GenerationStatus::Failed).await.unwrap(), 0);
+        assert_eq!(db.update_generation_status(id, &GenerationStatus::Failed).await.unwrap(), 0);
         assert_eq!(db.clear_generations().await.unwrap(), 3);
         assert!(db.list_generations().await.unwrap().is_empty());
     }

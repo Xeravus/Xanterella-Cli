@@ -117,7 +117,7 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
             }
         };
 
-        if let Err(err) = state.db.update_generation_status(generation_id, status).await {
+        if let Err(err) = state.db.update_generation_status(generation_id, &status).await {
             eprintln!("Status für Generation {} konnte nicht gespeichert werden: {}", generation_id, err);
         }
         eprintln!("Generation - Finished");

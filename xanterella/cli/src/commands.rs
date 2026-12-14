@@ -1,4 +1,4 @@
-use clap::{CommandFactory, Parser, Subcommand, value_parser};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum, value_parser};
 use clap_complete::Shell;
 use xanterella_core::{
     Xanterella, XanterellaInstall,
@@ -11,6 +11,7 @@ use xanterella_core::{
 
 use crate::{
     execute::*,
+    generation::show_generations,
     server::{
         import::import,
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
@@ -77,6 +78,13 @@ pub enum Commands {
 
         hosts: Vec<String>,
     },
+    #[command(alias = "runs")]
+    Generations {
+        url: Option<String>,
+
+        #[command(subcommand)]
+        action: CommandsGenerations,
+    },
     #[command(alias = "setting")]
     Settings {
         #[arg(short, long)]
@@ -88,6 +96,22 @@ pub enum Commands {
     Completions {
         #[arg(value_enum)]
         shell: Shell,
+    },
+}
+
+#[derive(Clone, ValueEnum)]
+pub enum DisplayOption {
+    Simple,
+    Default,
+    Json,
+    Toml,
+}
+
+#[derive(Subcommand)]
+pub enum CommandsGenerations {
+    Show {
+        #[arg(value_enum, default_value_t = DisplayOption::Default)]
+        display: DisplayOption,
     },
 }
 
@@ -181,6 +205,17 @@ pub async fn cli_parse() {
         } => {
             let _ = request_deployment(url.as_deref(), hosts).await;
         }
+        Commands::Generations {
+            url,
+            action,
+        } => match &action {
+            CommandsGenerations::Show {
+                display,
+            } => {
+                let _ = show_generations(url.as_deref(), display).await;
+            }
+        },
+
         Commands::Settings {
             url,
             action,

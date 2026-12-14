@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod execute;
+pub mod generation;
 pub mod server;
 
 use xanterella_core::{Xanterella, config::AppPaths, xanterella::RealCommandRunner};

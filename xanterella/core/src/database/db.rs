@@ -16,6 +16,26 @@ pub enum GenerationStatus {
     Finished,
 }
 
+impl GenerationStatus {
+    pub fn to_string(self) -> String {
+        match self {
+            GenerationStatus::Started => String::from("Started"),
+            GenerationStatus::Failed => String::from("Failed"),
+            GenerationStatus::Unchanged => String::from("Unchanged"),
+            GenerationStatus::Finished => String::from("Finished"),
+        }
+    }
+
+    pub fn to_str(&self) -> &str {
+        match self {
+            GenerationStatus::Started => "Started",
+            GenerationStatus::Failed => "Failed",
+            GenerationStatus::Unchanged => "Unchanged",
+            GenerationStatus::Finished => "Finished",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Database {
     pub pool: SqlitePool,
