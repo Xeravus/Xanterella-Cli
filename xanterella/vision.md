@@ -13,7 +13,7 @@ Beim Testlauf vom **11. Dezember** bestanden **98 Tests**. Tarpaulin meldete **6
 
 ## Meine nächsten Backend-Schritte
 
-- [ ] **Als Nächstes eine Generation im CLI verfolgen.** Der Server liefert beim Start bereits die Generation-ID. Das CLI soll sie ausgeben. Für `generation status <ID>` braucht es einen GET-Endpunkt, der die vorhandene Datenbankabfrage `get_generation(id)` nutzt. Eine unbekannte ID soll HTTP 404 liefern. [Generierung](server/src/generate.rs) · [Datenbankabfrage](core/src/database/generation.rs)
+- [x] **Als Nächstes eine Generation im CLI verfolgen.** Der Server liefert beim Start bereits die Generation-ID. Das CLI soll sie ausgeben. Für `generation status <ID>` braucht es einen GET-Endpunkt, der die vorhandene Datenbankabfrage `get_generation(id)` nutzt. Eine unbekannte ID soll HTTP 404 liefern. [Generierung](server/src/generate.rs) · [Datenbankabfrage](core/src/database/generation.rs)
 - [ ] **Fehler und Logging an einem Ablauf vereinheitlichen.** Beim Erstellen eines PR anfangen: Der Core gibt den konkreten Anbieterfehler zurück, der Hintergrundjob protokolliert einmal die Ursache mit Generation-ID und speichert den Status. Danach das Muster auf weitere Schritte übertragen. [Fehlertypen](core/src/result.rs)
 - [ ] **Forgejo und GitLab praktisch erproben.** Pro Anbieter aus einer Generation einen Vorschlag im Testrepo öffnen und Zielbranch sowie Diff prüfen.
 - [ ] **CLI-Fehler an Skripte weitergeben.** Die Settings-Requests prüfen den HTTP-Status bereits. Wenn ein Request scheitert, soll der Dispatcher den Fehler bis an `main` weiterreichen, damit der Prozess mit einem Fehlercode endet. [Settings-Requests](cli/src/server/settings.rs) · [Dispatcher](cli/src/commands.rs)

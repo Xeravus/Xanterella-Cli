@@ -1,6 +1,6 @@
 use sqlx::types::Json;
 
-use crate::database::db::{DBTemplates, Database};
+use crate::database::db::{DBTemplate, Database};
 
 impl Database {
     pub async fn add_template(
@@ -18,14 +18,14 @@ impl Database {
         Ok(result.rows_affected())
     }
 
-    pub async fn get_template(&self, name: &str) -> Result<Option<DBTemplates>, sqlx::Error> {
-        let template = sqlx::query_as!(DBTemplates, "SELECT id as 'id!', name, path, config as 'config: Json<Vec<serde_json::Value>>' FROM templates WHERE name = ?", name).fetch_optional(&self.pool).await?;
+    pub async fn get_template(&self, name: &str) -> Result<Option<DBTemplate>, sqlx::Error> {
+        let template = sqlx::query_as!(DBTemplate, "SELECT id as 'id!', name, path, config as 'config: Json<Vec<serde_json::Value>>' FROM templates WHERE name = ?", name).fetch_optional(&self.pool).await?;
         Ok(template)
     }
 
-    pub async fn list_templates(&self) -> Result<Vec<DBTemplates>, sqlx::Error> {
+    pub async fn list_templates(&self) -> Result<Vec<DBTemplate>, sqlx::Error> {
         let templates = sqlx::query_as!(
-            DBTemplates,
+            DBTemplate,
             "SELECT id as 'id!', name, path, config as 'config: Json<Vec<serde_json::Value>>' FROM templates"
         )
         .fetch_all(&self.pool)

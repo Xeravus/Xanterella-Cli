@@ -7,7 +7,7 @@ use axum::{
 use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
-    database::db::DBModul,
+    database::db::DBModule,
     prolyxena::CreateModul,
     xanterella::{EventFormat, EventState},
 };
@@ -30,8 +30,8 @@ pub struct ModulesResponse {
     pub config: String,
 }
 
-impl From<DBModul> for ModulesResponse {
-    fn from(db_modul: DBModul) -> Self {
+impl From<DBModule> for ModulesResponse {
+    fn from(db_modul: DBModule) -> Self {
         Self {
             id: db_modul.id,
             name: db_modul.name,
@@ -102,7 +102,7 @@ pub async fn list_modules(State(state): State<Arc<AppState>>) -> Result<Json<Api
 
 pub async fn check_modul(
     State(state): State<Arc<AppState>>, Path(name): Path<String>,
-) -> Result<Json<DBModul>, ApiError> {
+) -> Result<Json<DBModule>, ApiError> {
     let modul = state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?;
     match modul {
         Some(h) => Ok(Json(h)),

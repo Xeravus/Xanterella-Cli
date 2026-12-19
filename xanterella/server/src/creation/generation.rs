@@ -90,8 +90,8 @@ pub async fn update_generation(
     state.db.update_generation_status(payload.id, &payload.status).await.map_err(|err| {
         eprintln!(
             "DB-Error: Could not update run/generation '{}' from 'started' to '{}': {}",
-            &payload.id,
-            &payload.status.to_str(),
+            payload.id,
+            payload.status.to_str(),
             err
         );
         ApiError::InternalError
@@ -99,7 +99,7 @@ pub async fn update_generation(
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Action,
-        step: format!("Changes Generation '{}' to '{}'", &payload.id, &payload.status.to_str()),
+        step: format!("Changes Generation '{}' to '{}'", payload.id, payload.status.to_str()),
     });
 
     Ok(Json(json!({

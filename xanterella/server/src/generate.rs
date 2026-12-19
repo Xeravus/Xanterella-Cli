@@ -13,7 +13,7 @@ use prolyxena::engine::{formater::write::Write as WalkTree, generator::generate:
 use serde_json::{Value, json};
 use xanterella_core::{
     EventsFailed,
-    database::db::{DBHost, DBModul, DBProfile, DBRaw, DBTemplates, GenerationStatus},
+    database::db::{DBHost, DBModule, DBProfile, DBRaw, DBTemplate, GenerationStatus},
     git::GitManager,
     xanterella::{EventFormat, EventState},
 };
@@ -62,7 +62,7 @@ pub trait FormatModules {
     fn into_format(self) -> ModulesResponse;
 }
 
-impl FormatModules for DBModul {
+impl FormatModules for DBModule {
     fn into_format(self) -> ModulesResponse {
         ModulesResponse::from(self)
     }
@@ -78,7 +78,7 @@ pub trait FormatTemplates {
     fn into_format(self) -> TemplatesResponse;
 }
 
-impl FormatTemplates for DBTemplates {
+impl FormatTemplates for DBTemplate {
     fn into_format(self) -> TemplatesResponse {
         TemplatesResponse::from(self)
     }

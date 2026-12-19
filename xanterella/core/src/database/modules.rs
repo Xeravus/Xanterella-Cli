@@ -1,6 +1,6 @@
 use sqlx::types::Json;
 
-use crate::database::db::{DBModul, Database};
+use crate::database::db::{DBModule, Database};
 
 impl Database {
     pub async fn add_modul(
@@ -21,9 +21,9 @@ impl Database {
         Ok(())
     }
 
-    pub async fn list_modules(&self) -> Result<Vec<DBModul>, sqlx::Error> {
+    pub async fn list_modules(&self) -> Result<Vec<DBModule>, sqlx::Error> {
         let modules = sqlx::query_as!(
-            DBModul,
+            DBModule,
             "SELECT id as 'id!', name, desc, category, options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>' FROM modules"
         )
         .fetch_all(&self.pool)
@@ -31,13 +31,13 @@ impl Database {
         Ok(modules)
     }
 
-    pub async fn list_modules_category(&self, category: &str) -> Result<Vec<DBModul>, sqlx::Error> {
-        let modules = sqlx::query_as!(DBModul, "SELECT id as 'id!', name, desc, category, options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>' FROM modules WHERE category = ?", category).fetch_all(&self.pool).await?;
+    pub async fn list_modules_category(&self, category: &str) -> Result<Vec<DBModule>, sqlx::Error> {
+        let modules = sqlx::query_as!(DBModule, "SELECT id as 'id!', name, desc, category, options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>' FROM modules WHERE category = ?", category).fetch_all(&self.pool).await?;
         Ok(modules)
     }
 
-    pub async fn get_modul(&self, name: &str) -> Result<Option<DBModul>, sqlx::Error> {
-        let modul = sqlx::query_as!(DBModul, "SELECT id as 'id!', name, desc, category, options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>' FROM modules WHERE name = ?", name)
+    pub async fn get_modul(&self, name: &str) -> Result<Option<DBModule>, sqlx::Error> {
+        let modul = sqlx::query_as!(DBModule, "SELECT id as 'id!', name, desc, category, options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>' FROM modules WHERE name = ?", name)
             .fetch_optional(&self.pool).await?;
         Ok(modul)
     }

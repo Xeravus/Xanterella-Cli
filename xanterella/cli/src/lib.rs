@@ -30,5 +30,5 @@ pub(crate) async fn get_flake(flake: Option<&str>) -> String {
 }
 
 pub(crate) fn return_err(err: reqwest::Error) {
-    println!("Error while sending Request: {}", err);
+    eprintln!("Error while sending Request: {}", err);
 }

@@ -17,6 +17,7 @@ pub enum GenerationStatus {
 }
 
 impl GenerationStatus {
+    #[allow(clippy::inherent_to_string)]
     pub fn to_string(self) -> String {
         match self {
             GenerationStatus::Started => String::from("Started"),
@@ -56,7 +57,15 @@ pub struct DBHost {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-pub struct DBModul {
+pub struct DBProfile {
+    pub id: i64,
+    pub name: String,
+    pub dir: String,
+    pub options: Json<Vec<serde_json::Value>>,
+}
+
+#[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
+pub struct DBModule {
     pub id: i64,
     pub name: String,
     pub desc: String,
@@ -66,15 +75,7 @@ pub struct DBModul {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-pub struct DBProfile {
-    pub id: i64,
-    pub name: String,
-    pub dir: String,
-    pub options: Json<Vec<serde_json::Value>>,
-}
-
-#[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-pub struct DBTemplates {
+pub struct DBTemplate {
     pub id: i64,
     pub name: String,
     pub path: String,

@@ -14,6 +14,7 @@ use crate::{
     generation::show_generations,
     server::{
         import::import,
+        info::{show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
         settings::{change_setting, get_setting},
     },
@@ -85,6 +86,16 @@ pub enum Commands {
         #[command(subcommand)]
         action: CommandsGenerations,
     },
+    #[command(alias = "config-info")]
+    Info {
+        #[arg(long)]
+        url: Option<String>,
+
+        #[command(subcommand)]
+        action: CommandInfoActions,
+        #[arg(value_enum, default_value_t = DisplayOption::Default)]
+        display: DisplayOption,
+    },
     #[command(alias = "setting")]
     Settings {
         #[arg(short, long)]
@@ -113,6 +124,15 @@ pub enum CommandsGenerations {
         #[arg(value_enum, default_value_t = DisplayOption::Default)]
         display: DisplayOption,
     },
+}
+
+#[derive(Subcommand)]
+pub enum CommandInfoActions {
+    Hosts,
+    Profiles,
+    Modules,
+    Templates,
+    RawFiles,
 }
 
 #[derive(Subcommand)]
@@ -150,8 +170,8 @@ pub enum CommandsSettingsActionsChangeFlakeCheck {
         runs: u8,
     },
 }
-
-pub async fn cli_parse() {
+#[allow(clippy::result_unit_err)]
+pub async fn cli_parse() -> Result<(), ()> {
     let cli = Cli::parse();
     match &cli.command {
         Commands::Ping {
@@ -160,7 +180,7 @@ pub async fn cli_parse() {
             let xanterella = Xanterella::new(RealCommandRunner);
             let mut installer = XanterellaInstall::new(xanterella);
             installer.set_ip(ip);
-            let _ = installer.ping();
+            installer.ping().map_err(|_| {})?;
         }
         Commands::Extract {
             flake,
@@ -182,28 +202,28 @@ pub async fn cli_parse() {
         Commands::Clear {
             url,
         } => {
-            let _ = request_clear(url.as_deref()).await;
+            request_clear(url.as_deref()).await?;
         }
         Commands::Generate {
             url,
         } => {
-            let _ = request_generate(url.as_deref()).await;
+            request_generate(url.as_deref()).await?;
         }
         Commands::Wipe {
             url,
         } => {
-            let _ = request_wipe(url.as_deref()).await;
+            request_wipe(url.as_deref()).await?;
         }
         Commands::Check {
             url,
         } => {
-            let _ = request_check(url.as_deref()).await;
+            request_check(url.as_deref()).await?;
         }
         Commands::Deploy {
             url,
             hosts,
         } => {
-            let _ = request_deployment(url.as_deref(), hosts).await;
+            request_deployment(url.as_deref(), hosts).await?;
         }
         Commands::Generations {
             url,
@@ -212,10 +232,30 @@ pub async fn cli_parse() {
             CommandsGenerations::Show {
                 display,
             } => {
-                let _ = show_generations(url.as_deref(), display).await;
+                show_generations(url.as_deref(), display).await?;
             }
         },
-
+        Commands::Info {
+            url,
+            action,
+            display,
+        } => match &action {
+            CommandInfoActions::Hosts => {
+                show_hosts(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Profiles => {
+                show_profiles(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Modules => {
+                show_modules(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Templates => {
+                show_templates(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::RawFiles => {
+                show_raw_files(url.as_deref(), display).await?;
+            }
+        },
         Commands::Settings {
             url,
             action,
@@ -224,10 +264,10 @@ pub async fn cli_parse() {
                 setting,
             } => match &setting {
                 CommandsSettingsActionsShow::FlakeCheck => {
-                    let _ = get_setting(url.as_deref(), SettingKey::FlakeCheck).await;
+                    get_setting(url.as_deref(), SettingKey::FlakeCheck).await?;
                 }
                 CommandsSettingsActionsShow::GitProvider => {
-                    let _ = get_setting(url.as_deref(), SettingKey::GitProvider).await;
+                    get_setting(url.as_deref(), SettingKey::GitProvider).await?;
                 }
             },
             CommandsSettingsActions::Change {
@@ -237,15 +277,15 @@ pub async fn cli_parse() {
                     action,
                 } => match &action {
                     CommandsSettingsActionsChangeFlakeCheck::Enable => {
-                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(True)).await;
+                        change_setting(url.as_deref(), SettingValue::FlakeCheck(True)).await?;
                     }
                     CommandsSettingsActionsChangeFlakeCheck::Disable => {
-                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(False)).await;
+                        change_setting(url.as_deref(), SettingValue::FlakeCheck(False)).await?;
                     }
                     CommandsSettingsActionsChangeFlakeCheck::Pause {
                         runs,
                     } => {
-                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(PauseFor(*runs))).await;
+                        change_setting(url.as_deref(), SettingValue::FlakeCheck(PauseFor(*runs))).await?;
                     }
                 },
             },
@@ -256,6 +296,7 @@ pub async fn cli_parse() {
             clap_complete::generate(*shell, &mut Cli::command(), "xanterella-cli", &mut std::io::stdout());
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

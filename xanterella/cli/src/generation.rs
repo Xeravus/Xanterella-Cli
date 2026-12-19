@@ -1,13 +1,12 @@
 use chrono::DateTime;
 use comfy_table::{Cell, Table, presets::NOTHING};
 use reqwest::Client;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tabled::{
     builder::Builder,
     settings::{Color, Style, object::Rows},
 };
 use xanterella_core::database::db::{DBGeneration, GenerationStatus};
-use serde::Serialize;
 
 use crate::{commands::DisplayOption, get_url, return_err};
 
@@ -16,6 +15,7 @@ pub struct GenerationsList {
     generations: Vec<DBGeneration>,
 }
 
+#[allow(clippy::result_unit_err)]
 pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
     let client = Client::new();
     let response = client
@@ -84,10 +84,17 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
                 println!("{}", table);
             }
             DisplayOption::Json => {
-                println!("{}", serde_json::to_string_pretty(&list).map_err(|err| eprintln!("Could not serialize JSON: {}", err))?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&list)
+                        .map_err(|err| eprintln!("Could not serialize JSON: {}", err))?
+                );
             }
             DisplayOption::Toml => {
-                println!("{}", toml::to_string_pretty(&list).map_err(|err| eprintln!("Could not serialize TOML: {}", err))?);
+                println!(
+                    "{}",
+                    toml::to_string_pretty(&list).map_err(|err| eprintln!("Could not serialize TOML: {}", err))?
+                );
             }
         }
         Ok(())

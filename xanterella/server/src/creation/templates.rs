@@ -7,7 +7,7 @@ use axum::{
 use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
-    database::db::DBTemplates,
+    database::db::DBTemplate,
     prolyxena::CreateTemplate,
     xanterella::{EventFormat, EventState},
 };
@@ -28,8 +28,8 @@ pub struct TemplatesResponse {
     pub config: String,
 }
 
-impl From<DBTemplates> for TemplatesResponse {
-    fn from(db_template: DBTemplates) -> Self {
+impl From<DBTemplate> for TemplatesResponse {
+    fn from(db_template: DBTemplate) -> Self {
         Self {
             id: db_template.id,
             name: db_template.name,
@@ -94,7 +94,7 @@ pub async fn list_templates(State(state): State<Arc<AppState>>) -> Result<Json<A
 
 pub async fn check_template(
     State(state): State<Arc<AppState>>, Path(name): Path<String>,
-) -> Result<Json<DBTemplates>, ApiError> {
+) -> Result<Json<DBTemplate>, ApiError> {
     let template = state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?;
     match template {
         Some(t) => Ok(Json(t)),
