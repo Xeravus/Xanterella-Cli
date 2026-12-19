@@ -11,12 +11,27 @@ Das CLI liest Serveradresse und Importverzeichnis aus der Config und erzeugt She
 
 Beim Testlauf vom **11. Dezember** bestanden **98 Tests**. Tarpaulin meldete **69,62 % Zeilenabdeckung**, bei einem Zielbereich von 60–80 % und einer CI-Untergrenze von 60 %. Die offenen Compilerwarnungen für das Update habe ich bereinigt.
 
-## Meine nächsten Backend-Schritte
+## Nächster Schwerpunkt · Generierung · 19. Dezember 2026
 
-- [x] **Als Nächstes eine Generation im CLI verfolgen.** Der Server liefert beim Start bereits die Generation-ID. Das CLI soll sie ausgeben. Für `generation status <ID>` braucht es einen GET-Endpunkt, der die vorhandene Datenbankabfrage `get_generation(id)` nutzt. Eine unbekannte ID soll HTTP 404 liefern. [Generierung](server/src/generate.rs) · [Datenbankabfrage](core/src/database/generation.rs)
+- [ ] **Mit einer Vorlage für `flake-modules/colmena-hosts.nix` anfangen.** Heute baut `generate_hosts` die Datei aus Rust-Strings zusammen. Ich möchte das Nix-Gerüst in einer Vorlage lesen und bearbeiten können. Die Generierung setzt pro Host den Namen, seine Modulimporte und die Deployment-Einstellungen ein. Als ersten Test generiere ich einen lokalen und einen entfernten Host und prüfe beide Einträge. [Host-Generierung](server/src/generate.rs)
+- [ ] **Eine Vorlage für `flake-modules/hosts.nix` ergänzen.** Aus Hostname, System und Modulimporten soll wie bisher ein Eintrag unter `nixosConfigurations` entstehen. Beide Vorlagen sollen auch mit bereits importierten Hosts funktionieren.
+- [ ] **Paketquellen in SQLite beschreiben.** Bei einem Paketimport möchte ich den Namen im Flake, etwa `pkgs-unstable`, den zugehörigen Input und Optionen wie `allowUnfree` hinterlegen. Die Vorlagen sollen daraus die Paketimporte und `specialArgs` erzeugen. Die bestehenden `hosts.imports` beschreiben weiterhin die Nix-Module des einzelnen Hosts.
+- [ ] **Ausnahmen für unsichere Pakete pro Paketquelle speichern.** Die heute im Rust-Code fest eingetragenen Paketnamen samt Version sollen aus der Datenbank in `permittedInsecurePackages` gelangen. Als Test bekommt eine von zwei Paketquellen eine Ausnahme. Im generierten Nix darf sie ausschließlich bei dieser Quelle stehen.
+
+## Danach · Generationen im CLI verfolgen
+
+- [x] **Status im Backend abfragen.** `GET /generations/<ID>` liefert den Lauf aus SQLite und bei unbekannter ID HTTP 404. [Handler](server/src/creation/generation.rs)
+- [ ] **Beim Start die ID anzeigen.** `generate` liest die ID aus der 202-Antwort und meldet etwa „Generation 42 gestartet“. [CLI-Request](cli/src/server/requests.rs)
+- [ ] **`generations status <ID>` ergänzen.** Das CLI zeigt den Status eines einzelnen Laufs. Eine unbekannte ID ergibt eine Meldung auf stderr und Exitcode 1.
+- [ ] **`generations wait <ID>` für Skripte anbieten.** Solange der Lauf `Started` ist, fragt das CLI erneut ab. Bei `Finished` oder `Unchanged` endet es erfolgreich, bei `Failed` mit einem Fehlercode.
+- [ ] **Den fehlgeschlagenen Schritt speichern.** Auch nach einem Serverneustart soll `generations status` anzeigen können, ob beispielsweise der Flake-Check oder das Öffnen des PR fehlgeschlagen ist.
+
+## Weitere Backend- und CLI-Schritte
+
+- [ ] **Einzelne Hosts mit `info hosts <hostname>` anzeigen.** Ohne Namen bleibt die Listenansicht. Für die Detailansicht gibt es bereits `GET /hosts/<hostname>`. [Serverrouten](server/src/app.rs)
 - [ ] **Fehler und Logging an einem Ablauf vereinheitlichen.** Beim Erstellen eines PR anfangen: Der Core gibt den konkreten Anbieterfehler zurück, der Hintergrundjob protokolliert einmal die Ursache mit Generation-ID und speichert den Status. Danach das Muster auf weitere Schritte übertragen. [Fehlertypen](core/src/result.rs)
 - [ ] **Forgejo und GitLab praktisch erproben.** Pro Anbieter aus einer Generation einen Vorschlag im Testrepo öffnen und Zielbranch sowie Diff prüfen.
-- [ ] **CLI-Fehler an Skripte weitergeben.** Die Settings-Requests prüfen den HTTP-Status bereits. Wenn ein Request scheitert, soll der Dispatcher den Fehler bis an `main` weiterreichen, damit der Prozess mit einem Fehlercode endet. [Settings-Requests](cli/src/server/settings.rs) · [Dispatcher](cli/src/commands.rs)
+- [x] **Fehler der Settings- und Info-Requests an Skripte weitergeben.** Der Dispatcher reicht Fehler bis an `main` weiter. Integrationstests prüfen den Exitcode des CLI. [Exitcode-Tests](cli/tests/exit_status.rs) · [Info-Tests](cli/tests/info.rs)
 - [ ] **Vor der Freigabe im LAN den Zugriff regeln.** Für den eigenen Test einen separaten Checkout verwenden. Den Zugriff auf verändernde Endpunkte wie `/wipe` vor dem Netzwerkbetrieb absichern.
 
 **Für später:** Manuelle Änderungen aus dem Hauptbranch zurück in die Datenbank übernehmen. Bis dahin prüfe ich den PR-Diff vor dem Merge. Das Web-Dashboard greife ich wieder auf, wenn ich React lerne. Für Übungen zu Traits, Generics und Ownership habe ich meine [Rust-Lernroadmap](Roadmap.md).
