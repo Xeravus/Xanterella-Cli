@@ -33,7 +33,7 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
         .error_for_status()
         .map_err(return_err)?;
     if response.status().is_success() {
-        println!("Config generiert");
+        println!("Config-Generation gestartet");
         Ok(())
     } else {
         eprintln!("Request-Fehler: Konnte die Config nicht generieren: {}", response.status());
