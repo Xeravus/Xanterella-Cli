@@ -1,12 +1,17 @@
 use reqwest::Client;
-use xanterella_core::config::{AppSettingsChange, AppSettingsGet, NixChecking, SettingKey, SettingValue};
+use xanterella_core::{
+    Xanterella,
+    config::{AppSettingsChange, AppSettingsGet, NixChecking, SettingKey, SettingValue},
+    xanterella::{Device, RealCommandRunner},
+};
 
 use crate::{get_url, return_err};
 
 #[allow(clippy::result_unit_err)]
 pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
-    let base_url = format!("http://{}/settings", get_url(url).await);
+    let base_url = format!("http://{}/settings", get_url(url, &config));
     let response = client
         .get(base_url)
         .query(&AppSettingsGet {
@@ -31,8 +36,9 @@ pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), (
 
 #[allow(clippy::result_unit_err)]
 pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
-    let base_url = format!("http://{}/settings", get_url(url).await);
+    let base_url = format!("http://{}/settings", get_url(url, &config));
     client
         .post(base_url)
         .json(&AppSettingsChange {

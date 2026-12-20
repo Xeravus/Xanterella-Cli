@@ -5,6 +5,10 @@ use tabled::{
     builder::Builder,
     settings::{Color, Style, object::Rows},
 };
+use xanterella_core::{
+    Xanterella,
+    xanterella::{Device, RealCommandRunner},
+};
 
 use crate::{commands::DisplayOption, get_url, return_err};
 
@@ -69,9 +73,10 @@ struct ApiInfoRaw {
 
 #[allow(clippy::result_unit_err)]
 pub(crate) async fn show_hosts(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/hosts", get_url(url).await))
+        .get(format!("http://{}/hosts", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -147,9 +152,10 @@ pub(crate) async fn show_hosts(url: Option<&str>, display: &DisplayOption) -> Re
 
 #[allow(clippy::result_unit_err)]
 pub(crate) async fn show_profiles(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/profiles", get_url(url).await))
+        .get(format!("http://{}/profiles", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -208,9 +214,10 @@ pub(crate) async fn show_profiles(url: Option<&str>, display: &DisplayOption) ->
 
 #[allow(clippy::result_unit_err)]
 pub(crate) async fn show_modules(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/modules", get_url(url).await))
+        .get(format!("http://{}/modules", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -269,9 +276,10 @@ pub(crate) async fn show_modules(url: Option<&str>, display: &DisplayOption) -> 
 
 #[allow(clippy::result_unit_err)]
 pub(crate) async fn show_templates(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/templates", get_url(url).await))
+        .get(format!("http://{}/templates", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -330,9 +338,10 @@ pub(crate) async fn show_templates(url: Option<&str>, display: &DisplayOption) -
 
 #[allow(clippy::result_unit_err)]
 pub(crate) async fn show_raw_files(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/raw", get_url(url).await))
+        .get(format!("http://{}/raw", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?

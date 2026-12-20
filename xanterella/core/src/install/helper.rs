@@ -40,9 +40,11 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
-    use crate::{Xanterella, test_helpers::mock_ok, xanterella::MockCommandRunner};
+    use crate::{
+        test_helpers::{mock_app, mock_ok},
+        xanterella::MockCommandRunner,
+    };
 
     #[test]
     fn test_mock_get_hardware() {
@@ -64,7 +66,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.get_hardware();

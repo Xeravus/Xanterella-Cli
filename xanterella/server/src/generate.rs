@@ -12,10 +12,10 @@ use axum::{Json, extract::State, http::StatusCode};
 use prolyxena::engine::{formater::write::Write as WalkTree, generator::generate::Modify, lexer::vfs::FsData};
 use serde_json::{Value, json};
 use xanterella_core::{
-    EventsFailed,
+    EventsFailed, Xanterella,
     database::db::{DBHost, DBModule, DBProfile, DBRaw, DBTemplate, GenerationStatus},
     git::GitManager,
-    xanterella::{EventFormat, EventState},
+    xanterella::{CommandRunner, EventFormat, EventState},
 };
 
 use crate::{
@@ -138,7 +138,7 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
 }
 
 pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<GenerationStatus, ApiError> {
-    let git_config = state.config.read().await;
+    let git_config = state.config.read().await.clone();
     let git = GitManager::new(
         git_config.repo_url.clone(),
         git_config.config_directory.clone(),
@@ -208,7 +208,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         state: EventState::Run,
         step: "Creating Hosts".to_string(),
     });
-    if generate_hosts(&mut prolyxena, hosts).await.is_err() {
+    if generate_hosts(&state.xanterella, &mut prolyxena, hosts).await.is_err() {
         eprintln!("Generation-Fehler: Could not generate all hosts");
         return Err(ApiError::InternalError);
     }
@@ -402,15 +402,17 @@ pub async fn clean_directory(dir: &Path) -> Result<(), std::io::Error> {
     Ok(())
 }
 
-pub async fn generate_hosts<H: FormatHosts>(prolyxena: &mut FsData, hosts: Vec<H>) -> Result<Vec<String>, ApiError> {
+pub async fn generate_hosts<H: FormatHosts, C: CommandRunner>(
+    xanterella: &Xanterella<C>, prolyxena: &mut FsData, hosts: Vec<H>,
+) -> Result<Vec<String>, ApiError> {
     let mut temp = String::with_capacity(64);
     let mut hosts_to_generate = Vec::new();
-    let mut colmena_string = String::from(
-        "{inputs,systemarch,taruser,commonSSHKeys,pkgs-new,pkgs-unstable,pkgs-bleeding}:{meta={nixpkgs = import inputs.nixpkgs { system = systemarch; config = { allowUnfree = true; }; purity = \"impure\"; }; specialArgs = { inputs = inputs; pkgs-new = pkgs-new; pkgs-unstable = pkgs-unstable; pkgs-bleeding = pkgs-bleeding; }; };",
-    );
-    let mut hosts_string = String::from(
-        "{inputs, withSystem}: { perSystem = {system}: {_module.args = { pkgs-new = import inputs.nixpkgs-new { system = system; config = { allowUnfree = true; }; }; pkgs-unstable = import inputs.nixpkgs-unstable { system = system; config = { allowUnfree = true; permittedInsecurePackages = [ \"olm-3.2.16\" \"garage-1.3.1\" ]; }; }; pkgs-bleeding = import inputs.nixpkgs-bleeding-edge { system = system; config = { allowUnfree = true; permittedInsecurePackages = [ \"olm-3.2.16\" \"garage-1.3.1\" ]; }; }; }; }; flake = { nixosConfigurations = {",
-    );
+    let (hosts_template, colmena_template) = xanterella.get_templates().map_err(|err| {
+        eprintln!("Generation-Error: Could not parse Templates: {:#?}", err);
+        ApiError::InternalError
+    })?;
+    let mut hosts_string = String::from(hosts_template.start);
+    let mut colmena_string = String::from(colmena_template.start);
 
     for i in hosts {
         let data = i.into_format();
@@ -465,8 +467,8 @@ pub async fn generate_hosts<H: FormatHosts>(prolyxena: &mut FsData, hosts: Vec<H
         hosts_to_generate.push(data.hostname);
     }
 
-    colmena_string.push('}');
-    hosts_string.push_str("}; }; }");
+    colmena_string.push_str(&colmena_template.ending);
+    hosts_string.push_str(&hosts_template.ending);
 
     prolyxena.generate_file("flake-modules/colmena-hosts.nix", colmena_string).map_err(|err| {
         eprintln!("Generation-Fehler: 'colmena-hosts.nix' could not be created: {}", err);

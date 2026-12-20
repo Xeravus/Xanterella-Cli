@@ -39,9 +39,11 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
-    use crate::{Xanterella, test_helpers::mock_ok, xanterella::MockCommandRunner};
+    use crate::{
+        test_helpers::{mock_app, mock_ok},
+        xanterella::MockCommandRunner,
+    };
 
     #[test]
     fn test_mock_ping() {
@@ -52,11 +54,24 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.ping();
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn unavailable_ping_executable_reports_the_runner_error() {
+        let mut mock = MockCommandRunner::new();
+        mock.expect_run_cmd()
+            .withf(|program, _, _| program == "ping")
+            .once()
+            .returning(|_, _, _| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "ping missing")));
+
+        let mut install = XanterellaInstall::new(mock_app(mock));
+        install.set_ip("127.0.0.1");
+        assert_eq!(install.ping(), Err(EventsFailed::FailedCmd("ping missing".into())));
     }
 
     #[test]
@@ -72,7 +87,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.ping_ssh();

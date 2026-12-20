@@ -13,18 +13,19 @@ use prolyxena::engine::{core::NixValue, formater::core::Format};
 use serde_json::json;
 use tokio::sync::{Mutex, RwLock, broadcast};
 use xanterella_core::{
-    config::{AppConfig, AppPaths, AppSettings, NixChecking},
+    Xanterella,
+    config::{AppConfig, AppSettings, NixChecking},
     database::db::Database,
-    xanterella::EventFormat,
+    xanterella::{Device, EventFormat, RealCommandRunner},
 };
 
 use crate::app::*;
 
 pub struct AppState {
+    pub xanterella: Xanterella<RealCommandRunner>,
     pub tx: broadcast::Sender<EventFormat>,
     pub db: Database,
     pub config: RwLock<AppConfig>,
-    pub paths: AppPaths,
     pub lock: Arc<Mutex<()>>,
     pub settings: RwLock<AppSettings>,
 }
@@ -78,16 +79,21 @@ impl NixValuesExtract for [serde_json::Value] {
 #[tokio::main]
 async fn main() {
     let (tx, _rx) = broadcast::channel::<EventFormat>(100);
-    let paths = AppPaths::init();
-    let config = AppConfig::load(&paths);
-    let db =
-        Database::init(&paths.database_url).await.expect("Init-Fehler: Datenkbank konnte nicht initialisiert werden");
+    let (mut xanterella, config) = Xanterella::init(RealCommandRunner, Device::Server);
+    xanterella.set_sender(tx.clone());
+    let db = Database::init(&xanterella.paths.database_url)
+        .await
+        .expect("Init-Fehler: Datenkbank konnte nicht initialisiert werden");
+    #[cfg(feature = "dev")]
+    {
+        xanterella.get_templates().expect("Templates beim Serverstart prüfen");
+    }
 
     let state = Arc::new(AppState {
+        xanterella,
         tx,
         db,
         config: RwLock::new(config.clone()),
-        paths: paths.clone(),
         lock: Arc::new(Mutex::new(())),
         settings: RwLock::new(AppSettings::default()),
     });

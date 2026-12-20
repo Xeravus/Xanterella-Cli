@@ -248,13 +248,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
-    use crate::{Xanterella, test_helpers::mock_ok, xanterella::MockCommandRunner};
+    use crate::{
+        test_helpers::{mock_app, mock_ok},
+        xanterella::MockCommandRunner,
+    };
 
     #[test]
     fn test_get_drive_size() {
-        let install = XanterellaInstall::new(Xanterella::new(MockCommandRunner::new()));
+        let install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
         assert_eq!(install.get_drive_size("1T"), 1024 * 1024 * 1024 * 1024);
         assert_eq!(install.get_drive_size("1G"), 1024 * 1024 * 1024);
         assert_eq!(install.get_drive_size("1M"), 1024 * 1024);
@@ -268,7 +270,7 @@ mod tests {
 
     #[test]
     fn test_sort_drives() {
-        let mut install = XanterellaInstall::new(Xanterella::new(MockCommandRunner::new()));
+        let mut install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
         let drives = StorageDrives {
             blockdevices: vec![
                 BlockDevice {
@@ -319,7 +321,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");
@@ -347,7 +349,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");
@@ -375,7 +377,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");
@@ -403,7 +405,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");
@@ -431,7 +433,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");
@@ -459,7 +461,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");
@@ -487,7 +489,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         xanterellainstall.set_drive("sda");

@@ -1,10 +1,15 @@
 use prolyxena::engine::lexer::vfs::*;
-use xanterella_core::prolyxena::Nixtractor;
+use xanterella_core::{
+    Xanterella,
+    prolyxena::Nixtractor,
+    xanterella::{Device, RealCommandRunner},
+};
 
 use crate::get_flake;
 
 pub async fn execute_extract(flake: Option<&str>) {
-    let flake = get_flake(flake).await;
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
+    let flake = get_flake(flake, &config);
     let mut prolyxena1 = FsData::new(&flake);
     let mut prolyxena2 = FsData::new(&flake);
     let mut prolyxena3 = FsData::new(&flake);

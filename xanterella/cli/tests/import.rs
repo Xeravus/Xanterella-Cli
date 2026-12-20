@@ -46,6 +46,7 @@ async fn import_uses_config_when_flake_and_url_are_omitted() {
     let address: std::net::SocketAddr = server.host_with_port().parse().unwrap();
     let paths = AppPaths {
         config_file: dir.path().join("config.toml"),
+        template_dir: None,
         database_url: String::new(),
     };
     AppConfig {

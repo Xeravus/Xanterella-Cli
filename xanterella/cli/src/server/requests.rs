@@ -1,13 +1,18 @@
 use reqwest::Client;
 use serde_json::json;
+use xanterella_core::{
+    Xanterella,
+    xanterella::{Device, RealCommandRunner},
+};
 
 use crate::{get_url, return_err};
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_clear(url: Option<&str>) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/clear", get_url(url).await))
+        .get(format!("http://{}/clear", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -24,9 +29,10 @@ pub async fn request_clear(url: Option<&str>) -> Result<(), ()> {
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/generate", get_url(url).await))
+        .get(format!("http://{}/generate", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -43,9 +49,10 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), ()> {
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_wipe(url: Option<&str>) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/wipe", get_url(url).await))
+        .get(format!("http://{}/wipe", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -62,9 +69,10 @@ pub async fn request_wipe(url: Option<&str>) -> Result<(), ()> {
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_check(url: Option<&str>) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/config/check", get_url(url).await))
+        .get(format!("http://{}/config/check", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?
@@ -81,8 +89,9 @@ pub async fn request_check(url: Option<&str>) -> Result<(), ()> {
 
 #[allow(clippy::result_unit_err)]
 pub async fn request_deployment<T: AsRef<str>>(url: Option<&str>, hosts: &[T]) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
-    let base_url = format!("http://{}/deploy", get_url(url).await);
+    let base_url = format!("http://{}/deploy", get_url(url, &config));
     let response = if hosts.is_empty() {
         println!("Sende Deployment für alle Hosts");
         client.get(base_url).send().await.map_err(return_err)?

@@ -1,12 +1,8 @@
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum, value_parser};
 use clap_complete::Shell;
-use xanterella_core::{
-    Xanterella, XanterellaInstall,
-    config::{
-        NixChecking::{False, PauseFor, True},
-        SettingKey, SettingValue,
-    },
-    xanterella::RealCommandRunner,
+use xanterella_core::config::{
+    NixChecking::{False, PauseFor, True},
+    SettingKey, SettingValue,
 };
 
 use crate::{
@@ -30,9 +26,6 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
-    Ping {
-        ip: String,
-    },
     Extract {
         #[arg(short, long)]
         flake: Option<String>,
@@ -174,14 +167,6 @@ pub enum CommandsSettingsActionsChangeFlakeCheck {
 pub async fn cli_parse() -> Result<(), ()> {
     let cli = Cli::parse();
     match &cli.command {
-        Commands::Ping {
-            ip,
-        } => {
-            let xanterella = Xanterella::new(RealCommandRunner);
-            let mut installer = XanterellaInstall::new(xanterella);
-            installer.set_ip(ip);
-            installer.ping().map_err(|_| {})?;
-        }
         Commands::Extract {
             flake,
         } => {

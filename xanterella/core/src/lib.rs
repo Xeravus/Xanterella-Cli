@@ -7,6 +7,7 @@ pub mod nix;
 pub mod prolyxena;
 pub mod result;
 pub mod xanterella;
+pub mod hashing;
 
 pub use get::{Paths, User};
 pub use install::install::XanterellaInstall;

@@ -13,9 +13,9 @@ use prolyxena::engine::lexer::vfs::*;
 use serde_json::{Value, json};
 use tokio_stream::{Stream, StreamExt, wrappers::BroadcastStream};
 use xanterella_core::{
-    Xanterella, XanterellaInstall,
+    XanterellaInstall,
     prolyxena::Nixtractor,
-    xanterella::{EventFormat, EventState, RealCommandRunner},
+    xanterella::{EventFormat, EventState},
 };
 
 use crate::{
@@ -88,8 +88,7 @@ pub async fn event_stream(State(state): State<Arc<AppState>>) -> Sse<impl Stream
 }
 
 pub async fn get_ping(State(state): State<Arc<AppState>>, Path(ip): Path<String>) -> Result<Json<Value>, ApiError> {
-    let xanterella = Xanterella::new(RealCommandRunner);
-    let mut install = XanterellaInstall::new(xanterella);
+    let mut install = XanterellaInstall::new(state.xanterella.clone());
     install.xanterella.set_sender(state.tx.clone());
     install.set_ip(&ip);
 

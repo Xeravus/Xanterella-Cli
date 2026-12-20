@@ -63,7 +63,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::xanterella::MockCommandRunner;
+    use crate::{test_helpers::mock_app, xanterella::MockCommandRunner};
 
     #[test]
     fn test_mock_get_taildevices() {
@@ -80,7 +80,7 @@ mod tests {
                 })
             });
 
-        let result = Xanterella::new(mock).get_taildevices().unwrap();
+        let result = mock_app(mock).get_taildevices().unwrap();
         assert!(result.devices.is_empty());
     }
 
@@ -88,7 +88,7 @@ mod tests {
     fn failed_tailscale_command_reports_stderr() {
         let mut mock = MockCommandRunner::new();
         mock.expect_run_cmd().once().returning(|_, _, _| crate::test_helpers::mock_err("offline"));
-        let result = Xanterella::new(mock).get_taildevices();
+        let result = mock_app(mock).get_taildevices();
         assert!(matches!(result, Err(EventsFailed::Tailscale(message)) if message == "offline"));
     }
 
@@ -96,7 +96,7 @@ mod tests {
     fn invalid_peer_data_reports_parse_error() {
         let mut mock = MockCommandRunner::new();
         mock.expect_run_cmd().once().returning(|_, _, _| crate::test_helpers::mock_ok(r#"{"Peer":[]}"#));
-        let result = Xanterella::new(mock).get_taildevices();
+        let result = mock_app(mock).get_taildevices();
         assert!(matches!(result, Err(EventsFailed::SerdeJson(_))));
     }
 

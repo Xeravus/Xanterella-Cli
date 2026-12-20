@@ -6,7 +6,11 @@ use tabled::{
     builder::Builder,
     settings::{Color, Style, object::Rows},
 };
-use xanterella_core::database::db::{DBGeneration, GenerationStatus};
+use xanterella_core::{
+    Xanterella,
+    database::db::{DBGeneration, GenerationStatus},
+    xanterella::{Device, RealCommandRunner},
+};
 
 use crate::{commands::DisplayOption, get_url, return_err};
 
@@ -17,9 +21,10 @@ pub struct GenerationsList {
 
 #[allow(clippy::result_unit_err)]
 pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
-        .get(format!("http://{}/generations/list", get_url(url).await))
+        .get(format!("http://{}/generations/list", get_url(url, &config)))
         .send()
         .await
         .map_err(return_err)?

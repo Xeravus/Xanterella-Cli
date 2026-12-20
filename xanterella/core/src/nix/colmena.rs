@@ -1,10 +1,12 @@
+use std::path::Path;
+
 use crate::{Events, EventsFailed, Xanterella, xanterella::CommandRunner};
 
 impl<C: CommandRunner> Xanterella<C> {
-    pub fn colmena_apply<T: AsRef<str>>(&mut self, hosts: &[T]) -> Result<(), EventsFailed> {
+    pub fn colmena_apply<T: AsRef<str>, P: AsRef<Path>>(&mut self, hosts: &[T], dir: P) -> Result<(), EventsFailed> {
         self.log_event(Events::RunColmenaApply);
 
-        let dir = &self.load_config().config_directory;
+        let dir = dir.as_ref().to_str().unwrap();
 
         if !self.debug {
             if !hosts.is_empty() {
@@ -34,21 +36,22 @@ impl<C: CommandRunner> Xanterella<C> {
 
 #[cfg(test)]
 mod tests {
-
-    use super::*;
-    use crate::{test_helpers::mock_ok, xanterella::MockCommandRunner};
+    use crate::{
+        test_helpers::{mock_app, mock_ok},
+        xanterella::MockCommandRunner,
+    };
 
     #[test]
     fn test_mock_colmena_apply_no_hosts() {
         let mut mock = MockCommandRunner::new();
 
         mock.expect_run_cmd()
-            .withf(|program, args, _dir| program == "colmena" && args == ["apply"])
+            .withf(|program, args, dir| dir == "generated/flake" && program == "colmena" && args == ["apply"])
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let mut xanterella = Xanterella::new(mock);
-        let result = xanterella.colmena_apply::<&str>(&[]);
+        let mut xanterella = mock_app(mock);
+        let result = xanterella.colmena_apply::<&str, _>(&[], "generated/flake");
         assert!(result.is_ok());
     }
 
@@ -57,12 +60,14 @@ mod tests {
         let mut mock = MockCommandRunner::new();
 
         mock.expect_run_cmd()
-            .withf(|program, args, _dir| program == "colmena" && args == ["apply", "--on", "test"])
+            .withf(|program, args, dir| {
+                dir == "generated/flake" && program == "colmena" && args == ["apply", "--on", "test"]
+            })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let mut xanterella = Xanterella::new(mock);
-        let result = xanterella.colmena_apply::<&str>(&["test"]);
+        let mut xanterella = mock_app(mock);
+        let result = xanterella.colmena_apply(&["test"], "generated/flake");
         assert!(result.is_ok());
     }
 }

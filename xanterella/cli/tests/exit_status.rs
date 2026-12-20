@@ -81,14 +81,3 @@ fn generations_show_returns_success_only_for_decodable_data() {
     assert_failure(&output, &args);
     assert!(output.stdout.is_empty());
 }
-
-#[test]
-fn unavailable_ping_executable_returns_failure() {
-    let status = Command::new(env!("CARGO_BIN_EXE_xanterella-cli"))
-        .env("PATH", "/dev/null")
-        .args(["ping", "127.0.0.1"])
-        .output()
-        .unwrap()
-        .status;
-    assert_eq!(status.code(), Some(1));
-}

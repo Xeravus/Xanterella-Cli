@@ -3,7 +3,11 @@ use std::process;
 use prolyxena::engine::lexer::vfs::FsData;
 use reqwest::Client;
 use serde::Serialize;
-use xanterella_core::prolyxena::{CreateHost, CreateModul, CreateProfile, CreateRaw, CreateTemplate, Nixtractor};
+use xanterella_core::{
+    Xanterella,
+    prolyxena::{CreateHost, CreateModul, CreateProfile, CreateRaw, CreateTemplate, Nixtractor},
+    xanterella::{Device, RealCommandRunner},
+};
 
 use crate::{get_flake, get_url};
 
@@ -36,8 +40,9 @@ pub async fn import(
     flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool,
     raw: &bool, all: &bool,
 ) {
-    let url = get_url(url).await;
-    let flake = get_flake(flake).await;
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
+    let url = get_url(url, &config);
+    let flake = get_flake(flake, &config);
     if !*hosts && !*profiles && !*modules && !*templates && !*raw && !*all {
         import_hosts(&flake, &url).await;
         import_profiles(&flake, &url).await;

@@ -6,16 +6,21 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EventsFailed, Xanterella, git::GitServer, xanterella::CommandRunner};
+use crate::{
+    EventsFailed, Xanterella,
+    git::GitServer,
+    xanterella::{CommandRunner, Device},
+};
 
 #[derive(PartialEq, Debug, Clone)]
 pub struct AppPaths {
     pub config_file: PathBuf,
+    pub template_dir: Option<PathBuf>,
     pub database_url: String,
 }
 
 impl AppPaths {
-    pub fn init() -> Self {
+    pub fn init(device_type: &Device) -> Self {
         let config_file = env::var("XANTERELLA_CONFIG").map(PathBuf::from).unwrap_or_else(|_| {
             let home = env::var("HOME").expect("Init-Fehler: HOME-Env-Variable nicht gesetzt. HOME Var wird genutzt, da XANTERELLA_CONFIG nicht gesetzt wurde");
             let path = PathBuf::from(home).join(".config/xanterella/config.toml");
@@ -24,6 +29,10 @@ impl AppPaths {
             }
             path
         });
+        let template_dir = match device_type {
+            Device::Server => Some(config_file.with_file_name("templates")),
+            Device::Cli => None,
+        };
 
         let db_path = env::var("XANTERELLA_DB").map(PathBuf::from).unwrap_or_else(|_| {
             let home = env::var("HOME").expect("Init-Fheler: HOME-Env-Variable nicht gesetzt. HOME Var wird genutzt, da XANTERELLA_DB nicht gesetzt wurde");
@@ -38,6 +47,7 @@ impl AppPaths {
 
         Self {
             config_file,
+            template_dir,
             database_url,
         }
     }
@@ -84,7 +94,7 @@ impl AppConfig {
                     );
                     let old_config = format!("{}.old", path.config_file.display());
                     let _ = write(old_config, content);
-                    let _ = Self::default().save(&AppPaths::init());
+                    let _ = Self::default().save(path);
                     eprintln!(
                         "Config-Fehler: Ursprüngliche Config.toml wird zu 'config.toml.old' und neue Config.toml mit Standartwerte wird erstellt."
                     );
@@ -106,17 +116,17 @@ impl AppConfig {
 }
 
 impl<C: CommandRunner> Xanterella<C> {
-    pub fn load_config(&mut self) -> AppConfig {
-        AppConfig::load(&self.config)
+    pub fn load_config(&self) -> AppConfig {
+        AppConfig::load(&self.paths)
     }
 
-    pub fn save_config(&mut self, content: AppConfig) -> Result<(), EventsFailed> {
-        let config = content;
-        config.save(&self.config).map_err(|err| EventsFailed::ConfigSave(err.to_string()))?;
+    pub fn save_config(&self, content: AppConfig) -> Result<(), EventsFailed> {
+        let paths = content;
+        paths.save(&self.paths).map_err(|err| EventsFailed::ConfigSave(err.to_string()))?;
         Ok(())
     }
 
-    pub fn get_server_url(&mut self) -> String {
+    pub fn get_server_url(&self) -> String {
         let config = self.load_config();
         format!("{}:{}", config.server_ip, config.port)
     }
