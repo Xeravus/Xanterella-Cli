@@ -102,7 +102,7 @@ impl Database {
 
     pub async fn host_compare_hash(&self, hostname: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
         let host = self.get_host(hostname).await?;
-        Ok(compare_hash(host.as_ref(), &hash))
+        Ok(compare_hash(host.as_ref(), hash))
     }
 
     pub async fn delete_host(&self, hostname: &str) -> Result<u64, sqlx::Error> {

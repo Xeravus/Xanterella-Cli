@@ -65,7 +65,7 @@ impl Database {
 
     pub async fn profile_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
         let profile = self.get_profile(name).await?;
-        Ok(compare_hash(profile.as_ref(), &hash))
+        Ok(compare_hash(profile.as_ref(), hash))
     }
 
     pub async fn list_profiles(&self) -> Result<Vec<DBProfile>, sqlx::Error> {

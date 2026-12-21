@@ -82,7 +82,7 @@ impl Database {
 
     pub async fn raw_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
         let raw = self.get_raw(name).await?;
-        Ok(compare_hash(raw.as_ref(), &hash))
+        Ok(compare_hash(raw.as_ref(), hash))
     }
 
     pub async fn delete_raw(&self, name: &str) -> Result<u64, sqlx::Error> {

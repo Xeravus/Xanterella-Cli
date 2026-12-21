@@ -12,13 +12,10 @@ pub struct TemplateBlocks {
 
 impl TemplateBlocks {
     pub(crate) fn serialize<T: AsRef<str>>(input: T) -> Option<Self> {
-        match input.as_ref().split_once("=== Xanterella ===") {
-            Some((start, ending)) => Some(Self {
+        input.as_ref().split_once("=== Xanterella ===").map(|(start, ending)| Self {
                 start: start.to_owned(),
                 ending: ending.to_owned(),
-            }),
-            None => None,
-        }
+            })
     }
 }
 

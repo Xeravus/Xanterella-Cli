@@ -184,25 +184,25 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
     });
 
     for h in &hosts {
-        if let Err(e) = state.db.add_host(&h).await {
+        if let Err(e) = state.db.add_host(h).await {
             eprintln!("Sync-Fehler: Host '{}': {}", h.hostname, e);
         }
     }
 
     for p in &profiles {
-        if let Err(e) = state.db.add_profile(&p).await {
+        if let Err(e) = state.db.add_profile(p).await {
             eprintln!("Sync-Fehler: Profile '{}': {}", p.name, e);
         }
     }
 
     for m in &modules {
-        if let Err(e) = state.db.add_modul(&m).await {
+        if let Err(e) = state.db.add_modul(m).await {
             eprintln!("Sync-Fehler: Modul '{}': {}", m.name, e);
         }
     }
 
     for t in &templates {
-        if let Err(e) = state.db.add_template(&t).await {
+        if let Err(e) = state.db.add_template(t).await {
             eprintln!("Sync-Fehler: Template '{}': {}", t.name, e);
         }
     }

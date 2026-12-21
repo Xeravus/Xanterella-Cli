@@ -411,8 +411,8 @@ pub async fn generate_hosts<H: FormatHosts, C: CommandRunner>(
         eprintln!("Generation-Error: Could not parse Templates: {:#?}", err);
         ApiError::InternalError
     })?;
-    let mut hosts_string = String::from(hosts_template.start);
-    let mut colmena_string = String::from(colmena_template.start);
+    let mut hosts_string = hosts_template.start;
+    let mut colmena_string = colmena_template.start;
 
     for i in hosts {
         let data = i.into_format();

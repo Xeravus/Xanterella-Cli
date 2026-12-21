@@ -68,7 +68,7 @@ impl Database {
 
     pub async fn template_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
         let template = self.get_template(name).await?;
-        Ok(compare_hash(template.as_ref(), &hash))
+        Ok(compare_hash(template.as_ref(), hash))
     }
 
     pub async fn get_template(&self, name: &str) -> Result<Option<DBTemplate>, sqlx::Error> {

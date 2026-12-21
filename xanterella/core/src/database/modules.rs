@@ -74,7 +74,7 @@ impl Database {
 
     pub async fn modul_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
         let module = self.get_modul(name).await?;
-        Ok(compare_hash(module.as_ref(), &hash))
+        Ok(compare_hash(module.as_ref(), hash))
     }
 
     pub async fn list_modules(&self) -> Result<Vec<DBModul>, sqlx::Error> {
