@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
     database::db::DBProfile,
-    prolyxena::CreateProfile,
+    hashing::ImportOutcome,
+    prolyxena::{CompareHash, CreateProfile},
     xanterella::{EventFormat, EventState},
 };
 
@@ -26,6 +27,7 @@ pub struct ProfilesResponse {
     pub name: String,
     pub dir: String,
     pub options: String,
+    pub hash: Option<String>,
 }
 
 impl From<DBProfile> for ProfilesResponse {
@@ -35,6 +37,7 @@ impl From<DBProfile> for ProfilesResponse {
             name: db_profile.name,
             dir: db_profile.dir,
             options: db_profile.options.0.format_nix_values(),
+            hash: db_profile.hash,
         }
     }
 }
@@ -46,7 +49,7 @@ pub async fn create_profile(
         state: EventState::Run,
         step: format!("Add Profile '{}'", payload.name),
     });
-    state.db.add_profile(&payload.name, &payload.dir, payload.options).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_profile(&payload).await.map_err(|_| ApiError::InternalError)?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -57,6 +60,32 @@ pub async fn create_profile(
         "status": "success",
         "profilename": payload.name
     })))
+}
+
+pub async fn update_profile(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CreateProfile>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: format!("Update Profile '{}'", payload.name),
+    });
+
+    state.db.import_profile(&payload).await.map_err(|_| ApiError::InternalError)?;
+
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: format!("Profile '{}' updated", payload.name),
+    });
+    Ok(Json(json!({
+        "status": "success",
+        "profilename": payload.name,
+    })))
+}
+
+pub async fn compare_profile_hash(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CompareHash>,
+) -> Result<Json<ImportOutcome>, ApiError> {
+    Ok(Json(state.db.profile_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
 }
 
 pub async fn delete_profile(

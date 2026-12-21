@@ -1,17 +1,37 @@
 # Xanterella Ecosystem - Entwicklungs-Roadmap
 
-## Wo ich stehe · 3. Dezember 2026
+## Wo ich stehe · 13. Dezember 2026
 
 Ich kann meine Nix-Konfiguration importieren, aus SQLite neu generieren und die Änderungen als PR gegen meinen Hauptbranch prüfen. Auf GitHub habe ich den Ablauf selbst benutzt. Für Forgejo und GitLab sind die API-Anbindungen implementiert. Lokale Integrationstests prüfen die Requests und die Reaktion auf abgelehnte Anfragen. [Git-Anbindungen](core/src/git.rs) · [Anbietertests](core/tests/git_providers.rs)
 
-Das CLI liest Serveradresse und Importverzeichnis aus der Config, erzeugt Shell-Completions und kann den Flake-Check aktivieren, deaktivieren oder für mehrere Durchläufe pausieren. Beim letzten Testlauf bestanden **94 Tests** mit **69,77 % Zeilenabdeckung**. Mein Zielbereich bleibt 60–80 %, die CI-Untergrenze liegt bei 60 %. [CLI](cli/src/commands.rs) · [Settings](server/src/settings.rs)
+Das CLI liest Serveradresse und Importverzeichnis aus der Config und erzeugt Shell-Completions. Mit `settings show git-provider` sehe ich den aktiven Anbieter. Ändern kann ich ihn über die TOML. [CLI](cli/src/commands.rs)
 
-## Meine nächsten Backend-Schritte
+- [x] **Flake-Check zur Laufzeit steuern.** Mit `settings change flake-check pause 2` überspringe ich die nächsten zwei anstehenden Checks. Den Ablauf aus Pausieren, Abfragen mit `settings show flake-check` und erneutem Aktivieren mit `settings change flake-check enable` habe ich am laufenden Server geprüft. Die API weist eine Pause von null Läufen zurück und erhält die vorherige Einstellung. [Settings-Handler](server/src/settings.rs) · [Router-Tests](server/tests/support/router.rs)
+- [x] **Nach einem fehlgeschlagenen Flake-Check erneut generieren.** Xanterella stellt Index und Arbeitsverzeichnis des Generation-Checkouts aus `HEAD` wieder her. Ein Regressionstest prüft, dass danach der nächste Lauf im selben Checkout starten kann. [Git-Workflow-Tests](core/tests/git_workflow.rs)
 
-- [ ] **Erneut generieren können, nachdem ein Flake-Check fehlschlägt.** Heute liegen die Änderungen beim Check schon im Git-Index. Der nächste Lauf verlangt einen sauberen Checkout. Mein Regressionstest soll zeigen, dass nach einem fehlerhaften Lauf eine korrigierte Generation im selben Arbeitsverzeichnis gelingt und manuelle Änderungen erhalten bleiben. [Generierung](server/src/generate.rs) · [Git-Workflow-Tests](core/tests/git_workflow.rs)
+Beim Testlauf vom **11. Dezember** bestanden **98 Tests**. Tarpaulin meldete **69,62 % Zeilenabdeckung**, bei einem Zielbereich von 60–80 % und einer CI-Untergrenze von 60 %. Die offenen Compilerwarnungen für das Update habe ich bereinigt.
+
+## Nächster Schwerpunkt · Generierung · 19. Dezember 2026
+
+- [ ] **Mit einer Vorlage für `flake-modules/colmena-hosts.nix` anfangen.** Heute baut `generate_hosts` die Datei aus Rust-Strings zusammen. Ich möchte das Nix-Gerüst in einer Vorlage lesen und bearbeiten können. Die Generierung setzt pro Host den Namen, seine Modulimporte und die Deployment-Einstellungen ein. Als ersten Test generiere ich einen lokalen und einen entfernten Host und prüfe beide Einträge. [Host-Generierung](server/src/generate.rs)
+- [ ] **Eine Vorlage für `flake-modules/hosts.nix` ergänzen.** Aus Hostname, System und Modulimporten soll wie bisher ein Eintrag unter `nixosConfigurations` entstehen. Beide Vorlagen sollen auch mit bereits importierten Hosts funktionieren.
+- [ ] **Paketquellen in SQLite beschreiben.** Bei einem Paketimport möchte ich den Namen im Flake, etwa `pkgs-unstable`, den zugehörigen Input und Optionen wie `allowUnfree` hinterlegen. Die Vorlagen sollen daraus die Paketimporte und `specialArgs` erzeugen. Die bestehenden `hosts.imports` beschreiben weiterhin die Nix-Module des einzelnen Hosts.
+- [ ] **Ausnahmen für unsichere Pakete pro Paketquelle speichern.** Die heute im Rust-Code fest eingetragenen Paketnamen samt Version sollen aus der Datenbank in `permittedInsecurePackages` gelangen. Als Test bekommt eine von zwei Paketquellen eine Ausnahme. Im generierten Nix darf sie ausschließlich bei dieser Quelle stehen.
+
+## Danach · Generationen im CLI verfolgen
+
+- [x] **Status im Backend abfragen.** `GET /generations/<ID>` liefert den Lauf aus SQLite und bei unbekannter ID HTTP 404. [Handler](server/src/creation/generation.rs)
+- [ ] **Beim Start die ID anzeigen.** `generate` liest die ID aus der 202-Antwort und meldet etwa „Generation 42 gestartet“. [CLI-Request](cli/src/server/requests.rs)
+- [ ] **`generations status <ID>` ergänzen.** Das CLI zeigt den Status eines einzelnen Laufs. Eine unbekannte ID ergibt eine Meldung auf stderr und Exitcode 1.
+- [ ] **`generations wait <ID>` für Skripte anbieten.** Solange der Lauf `Started` ist, fragt das CLI erneut ab. Bei `Finished` oder `Unchanged` endet es erfolgreich, bei `Failed` mit einem Fehlercode.
+- [ ] **Den fehlgeschlagenen Schritt speichern.** Auch nach einem Serverneustart soll `generations status` anzeigen können, ob beispielsweise der Flake-Check oder das Öffnen des PR fehlgeschlagen ist.
+
+## Weitere Backend- und CLI-Schritte
+
+- [ ] **Einzelne Hosts mit `info hosts <hostname>` anzeigen.** Ohne Namen bleibt die Listenansicht. Für die Detailansicht gibt es bereits `GET /hosts/<hostname>`. [Serverrouten](server/src/app.rs)
 - [ ] **Fehler und Logging an einem Ablauf vereinheitlichen.** Beim Erstellen eines PR anfangen: Der Core gibt den konkreten Anbieterfehler zurück, der Hintergrundjob protokolliert einmal die Ursache mit Generation-ID und speichert den Status. Danach das Muster auf weitere Schritte übertragen. [Fehlertypen](core/src/result.rs)
 - [ ] **Forgejo und GitLab praktisch erproben.** Pro Anbieter aus einer Generation einen Vorschlag im Testrepo öffnen und Zielbranch sowie Diff prüfen.
-- [ ] **Im eigenen CLI-Update mehr Rückmeldung geben.** Beim Start die Generation-ID anzeigen, den Status über die ID abfragen und bei abgelehnten Requests einen Fehler-Exitcode liefern. Auch beim Ändern der Settings den HTTP-Status prüfen.
+- [x] **Fehler der Settings- und Info-Requests an Skripte weitergeben.** Der Dispatcher reicht Fehler bis an `main` weiter. Integrationstests prüfen den Exitcode des CLI. [Exitcode-Tests](cli/tests/exit_status.rs) · [Info-Tests](cli/tests/info.rs)
 - [ ] **Vor der Freigabe im LAN den Zugriff regeln.** Für den eigenen Test einen separaten Checkout verwenden. Den Zugriff auf verändernde Endpunkte wie `/wipe` vor dem Netzwerkbetrieb absichern.
 
 **Für später:** Manuelle Änderungen aus dem Hauptbranch zurück in die Datenbank übernehmen. Bis dahin prüfe ich den PR-Diff vor dem Merge. Das Web-Dashboard greife ich wieder auf, wenn ich React lerne. Für Übungen zu Traits, Generics und Ownership habe ich meine [Rust-Lernroadmap](Roadmap.md).
@@ -78,7 +98,8 @@ Der Übergang von der Datenbank in das Dateisystem und die Versionskontrolle.
   - [x] Bei leerem Diff den Status `Unchanged` speichern. Bei Änderungen nach dem optionalen Flake-Check committen, den Generation-Branch pushen und einen Pull- oder Merge-Request öffnen.
 - [ ] **Nix Flake Check & Rollback**
   - [x] Bei aktiviertem Check die generierte Flake vor dem Commit prüfen. Bei einem Fehler den Lauf als `Failed` speichern.
-  - [ ] Nach einem fehlgeschlagenen Check den Checkout für den nächsten Lauf nutzbar machen und die Fehlerursache über SSE sichtbar machen.
+  - [x] Nach einem fehlgeschlagenen Check den Generation-Checkout für den nächsten Lauf wiederherstellen.
+  - [ ] Die Ursache des fehlgeschlagenen Checks über SSE sichtbar machen.
 
 ## Phase 5: Remote Deployment Status & Installation
 Das tatsächliche Ausrollen der Config auf die Server.

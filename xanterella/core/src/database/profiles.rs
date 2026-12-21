@@ -1,23 +1,85 @@
+use serde_json::Value;
 use sqlx::types::Json;
 
-use crate::database::{
-    Database,
-    db::{DBHost, DBProfile},
+use crate::{
+    database::{
+        Database,
+        db::{DBHost, DBProfile, compare_hash},
+    },
+    hashing::{ImportOutcome, content_hash},
+    prolyxena::CreateProfile,
 };
 
 impl Database {
-    pub async fn add_profile(&self, name: &str, dir: &str, options: Vec<serde_json::Value>) -> Result<(), sqlx::Error> {
-        let json_options = Json(options);
-        sqlx::query!("INSERT INTO profiles (name, dir, options) VALUES (?, ?, ?)", name, dir, json_options)
-            .execute(&self.pool)
-            .await?;
+    pub async fn add_profile(&self, profile: &CreateProfile) -> Result<(), sqlx::Error> {
+        let hash = content_hash(&serde_json::to_vec(&profile).unwrap());
+        let json_options = Json(&profile.options);
+        sqlx::query!(
+            "INSERT INTO profiles (name, dir, options, hash) VALUES (?, ?, ?, ?)",
+            profile.name,
+            profile.dir,
+            json_options,
+            hash
+        )
+        .execute(&self.pool)
+        .await?;
         Ok(())
+    }
+
+    pub async fn update_profile(&self, profile: &CreateProfile) -> Result<(), sqlx::Error> {
+        let hash = content_hash(&serde_json::to_vec(&profile).unwrap());
+        let json_options = Json(&profile.options);
+        sqlx::query!(
+            r#"
+                    UPDATE profiles 
+                    SET 
+                        name = ?,
+                        dir = ?,
+                        options = ?,
+                        hash = ?
+                    WHERE name = ?;
+                    "#,
+            profile.name,
+            profile.dir,
+            json_options,
+            hash,
+            profile.name
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn import_profile(&self, profile: &CreateProfile) -> Result<(), sqlx::Error> {
+        let hash = content_hash(&serde_json::to_vec(&profile).unwrap());
+        let db_profile = self.get_profile(&profile.name).await?;
+        match compare_hash(db_profile.as_ref(), &hash) {
+            ImportOutcome::Created => {
+                self.add_profile(profile).await?;
+                Ok(())
+            }
+            ImportOutcome::Updated => self.update_profile(profile).await,
+            ImportOutcome::Unchanged => Ok(()),
+        }
+    }
+
+    pub async fn profile_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
+        let profile = self.get_profile(name).await?;
+        Ok(compare_hash(profile.as_ref(), hash))
     }
 
     pub async fn list_profiles(&self) -> Result<Vec<DBProfile>, sqlx::Error> {
         let profiles = sqlx::query_as!(
             DBProfile,
-            "SELECT id as 'id!', name, dir, options as 'options: Json<Vec<serde_json::Value>>' FROM profiles"
+            r#"
+            SELECT
+                id as 'id!',
+                name,
+                dir,
+                options as 'options: Json<Vec<Value>>',
+                hash
+            FROM profiles
+            "#
         )
         .fetch_all(&self.pool)
         .await?;
@@ -27,7 +89,16 @@ impl Database {
     pub async fn get_profile(&self, name: &str) -> Result<Option<DBProfile>, sqlx::Error> {
         let profile = sqlx::query_as!(
             DBProfile,
-            "SELECT id as 'id!', name, dir, options as 'options: Json<Vec<serde_json::Value>>' FROM profiles WHERE name = ?",
+            r#"
+            SELECT
+                id as 'id!',
+                name,
+                dir,
+                options as 'options: Json<Vec<Value>>',
+                hash
+            FROM profiles
+            WHERE name = ?
+            "#,
             name
         )
         .fetch_optional(&self.pool)
@@ -50,11 +121,12 @@ impl Database {
                 ip, 
                 system,
                 remote_deploy,
-                profiles as "profiles: Json<Vec<serde_json::Value>>", 
-                hardware as "hardware: Json<Vec<serde_json::Value>>", 
-                options as "options: Json<Vec<serde_json::Value>>",
-                config as "config: Json<Vec<serde_json::Value>>",
-                imports as "imports: Json<Vec<serde_json::Value>>"
+                profiles as "profiles: Json<Vec<Value>>", 
+                hardware as "hardware: Json<Vec<Value>>", 
+                options as "options: Json<Vec<Value>>",
+                config as "config: Json<Vec<Value>>",
+                imports as "imports: Json<Vec<Value>>",
+                hash
             FROM hosts 
             WHERE EXISTS (
                 SELECT 1 FROM json_each(profiles) WHERE value = ?
@@ -68,22 +140,17 @@ impl Database {
         Ok(hosts)
     }
 
-    pub async fn profile_add_option(&self, profile_name: &str, option: serde_json::Value) -> Result<(), sqlx::Error> {
+    pub async fn profile_add_option(&self, profile_name: &str, option: Value) -> Result<(), sqlx::Error> {
         let mut profile = match self.get_profile(profile_name).await? {
             Some(p) => p,
             None => return Err(sqlx::Error::RowNotFound),
         };
         profile.options.0.push(option);
-        let json_profile = Json(profile.options.0);
-        sqlx::query!("UPDATE profiles SET options = ? WHERE name = ?", json_profile, profile_name)
-            .execute(&self.pool)
-            .await?;
+        self.update_profile(&CreateProfile::from(profile)).await?;
         Ok(())
     }
 
-    pub async fn profile_remove_option(
-        &self, profile_name: &str, option: serde_json::Value,
-    ) -> Result<(), sqlx::Error> {
+    pub async fn profile_remove_option(&self, profile_name: &str, option: Value) -> Result<(), sqlx::Error> {
         let mut profile = match self.get_profile(profile_name).await? {
             Some(p) => p,
             None => return Err(sqlx::Error::RowNotFound),
@@ -91,10 +158,7 @@ impl Database {
         if let Some(index) = profile.options.0.iter().position(|e| *e == option) {
             profile.options.0.swap_remove(index);
         }
-        let json_profile = Json(profile.options.0);
-        sqlx::query!("UPDATE profiles SET options = ? WHERE name = ?", json_profile, profile_name)
-            .execute(&self.pool)
-            .await?;
+        self.update_profile(&CreateProfile::from(profile)).await?;
         Ok(())
     }
 }
@@ -103,14 +167,23 @@ impl Database {
 mod tests {
     use serde_json::json;
 
-    use crate::database::tests_utils::setup_test_db;
+    use crate::{
+        database::tests_utils::setup_test_db,
+        prolyxena::{CreateHost, CreateProfile},
+    };
 
     #[tokio::test]
     async fn db_add_profile_and_list_profiles() {
         let db = setup_test_db().await;
         let options = vec![json!({"sys.enable": true})];
 
-        db.add_profile("web-server", "profiles/server", options).await.expect("Fehler beim Hinzufügen des Profils");
+        db.add_profile(&CreateProfile {
+            name: "web-server".into(),
+            dir: "profiles/server".into(),
+            options,
+        })
+        .await
+        .expect("Fehler beim Hinzufügen des Profils");
 
         let profiles = db.list_profiles().await.expect("Fehler beim Auslesen");
         assert_eq!(profiles.len(), 1);
@@ -122,7 +195,13 @@ mod tests {
     #[tokio::test]
     async fn db_get_profile_edge_cases() {
         let db = setup_test_db().await;
-        db.add_profile("test-profile", "dir", vec![]).await.unwrap();
+        db.add_profile(&CreateProfile {
+            name: "test-profile".into(),
+            dir: "dir".into(),
+            options: vec![],
+        })
+        .await
+        .unwrap();
 
         let exist = db.get_profile("test-profile").await.unwrap();
         assert!(exist.is_some());
@@ -134,7 +213,13 @@ mod tests {
     #[tokio::test]
     async fn db_delete_profile_edge_cases() {
         let db = setup_test_db().await;
-        db.add_profile("delete-me", "dir", vec![]).await.unwrap();
+        db.add_profile(&CreateProfile {
+            name: "delete-me".into(),
+            dir: "dir".into(),
+            options: vec![],
+        })
+        .await
+        .unwrap();
 
         let affected = db.delete_profile("delete-me").await.unwrap();
         assert_eq!(affected, 1);
@@ -146,7 +231,13 @@ mod tests {
     #[tokio::test]
     async fn db_profile_options_crud() {
         let db = setup_test_db().await;
-        db.add_profile("options-profile", "dir", vec![]).await.unwrap();
+        db.add_profile(&CreateProfile {
+            name: "options-profile".into(),
+            dir: "dir".into(),
+            options: vec![],
+        })
+        .await
+        .unwrap();
 
         db.profile_add_option("options-profile", json!({"port": 8080})).await.unwrap();
         let profile = db.get_profile("options-profile").await.unwrap().unwrap();
@@ -169,20 +260,30 @@ mod tests {
         let db = setup_test_db().await;
 
         let profiles = vec![json!("target-profile"), json!("other-profile")];
-        db.add_host("test-node", "1.1.1.1", "x86-64_linux".to_string(), true, profiles, vec![], vec![], vec![], vec![])
-            .await
-            .unwrap();
-        db.add_host(
-            "other-node",
-            "2.2.2.2",
-            "x86-64_linux".to_string(),
-            true,
-            vec![json!("other-profile")],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-        )
+        db.add_host(&CreateHost {
+            hostname: "test-node".into(),
+            ip: "1.1.1.1".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
+            profiles,
+            hardware: vec![],
+            options: vec![],
+            config: vec![],
+            imports: vec![],
+        })
+        .await
+        .unwrap();
+        db.add_host(&CreateHost {
+            hostname: "other-node".into(),
+            ip: "2.2.2.2".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
+            profiles: vec![json!("other-profile")],
+            hardware: vec![],
+            options: vec![],
+            config: vec![],
+            imports: vec![],
+        })
         .await
         .unwrap();
 

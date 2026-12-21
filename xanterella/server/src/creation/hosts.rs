@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
     database::db::DBHost,
-    prolyxena::CreateHost,
+    hashing::ImportOutcome,
+    prolyxena::{CompareHash, CreateHost},
     xanterella::{EventFormat, EventState},
 };
 
@@ -32,6 +33,7 @@ pub struct HostsResponse {
     pub options: String,
     pub config: String,
     pub imports: String,
+    pub hash: Option<String>,
 }
 
 impl From<DBHost> for HostsResponse {
@@ -47,6 +49,7 @@ impl From<DBHost> for HostsResponse {
             options: db_host.options.0.format_nix_values(),
             config: db_host.config.0.format_nix_values(),
             imports: db_host.imports.0.format_nix_values(),
+            hash: db_host.hash,
         }
     }
 }
@@ -58,21 +61,7 @@ pub async fn create_host(
         state: EventState::Run,
         step: format!("Add Host '{}'", payload.hostname),
     });
-    state
-        .db
-        .add_host(
-            &payload.hostname,
-            &payload.ip,
-            payload.system,
-            payload.remote_deploy,
-            payload.profiles.clone(),
-            payload.hardware.clone(),
-            payload.options.clone(),
-            payload.config.clone(),
-            payload.imports,
-        )
-        .await
-        .map_err(|_| ApiError::InternalError)?;
+    state.db.add_host(&payload).await.map_err(|_| ApiError::InternalError)?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -83,6 +72,32 @@ pub async fn create_host(
         "status": "success",
         "hostname": payload.hostname
     })))
+}
+
+pub async fn update_host(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CreateHost>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: format!("Update Host '{}'", payload.hostname),
+    });
+
+    state.db.import_host(&payload).await.map_err(|_| ApiError::InternalError)?;
+
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: format!("Host '{}' updated", payload.hostname),
+    });
+    Ok(Json(json!({
+        "status": "success",
+        "hostname": payload.hostname,
+    })))
+}
+
+pub async fn compare_host_hash(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CompareHash>,
+) -> Result<Json<ImportOutcome>, ApiError> {
+    Ok(Json(state.db.host_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
 }
 
 pub async fn delete_host(
@@ -263,6 +278,7 @@ mod tests {
         let invalid_val = json!("unparsable_nonsense");
 
         let db_host = DBHost {
+            hash: None,
             id: 1,
             hostname: "coverage-host".to_string(),
             ip: "127.0.0.1".to_string(),

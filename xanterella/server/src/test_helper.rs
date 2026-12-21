@@ -4,8 +4,10 @@ pub mod tests_utils {
 
     use tokio::sync::broadcast;
     use xanterella_core::{
+        Xanterella,
         config::{AppConfig, AppPaths, AppSettings},
         database::db::Database,
+        xanterella::{Device, RealCommandRunner},
     };
 
     use crate::AppState;
@@ -23,15 +25,18 @@ pub mod tests_utils {
         };
         let paths = AppPaths {
             config_file: PathBuf::new(),
-            database_url: String::new(),
+            template_dir: Some("templates".into()),
+            database_url: "sqlite::memory:".into(),
         };
+        let mut xanterella = Xanterella::new(RealCommandRunner, Device::Server, paths);
+        xanterella.set_sender(tx.clone());
         Arc::new(AppState {
             lock: Default::default(),
             settings: tokio::sync::RwLock::new(AppSettings::default()),
             tx,
             db,
             config: config.into(),
-            paths,
+            xanterella,
         })
     }
 }

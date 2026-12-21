@@ -2,10 +2,12 @@ pub mod config;
 pub mod database;
 pub mod get;
 pub mod git;
+pub mod hashing;
 pub mod install;
 pub mod nix;
 pub mod prolyxena;
 pub mod result;
+pub mod template;
 pub mod xanterella;
 
 pub use get::{Paths, User};
@@ -20,6 +22,21 @@ pub(crate) mod test_helpers {
         os::unix::process::ExitStatusExt,
         process::{ExitStatus, Output},
     };
+
+    use crate::{
+        Xanterella,
+        config::AppPaths,
+        xanterella::{Device, MockCommandRunner},
+    };
+
+    pub fn mock_app(runner: MockCommandRunner) -> Xanterella<MockCommandRunner> {
+        let paths = AppPaths {
+            config_file: "test-config.toml".into(),
+            template_dir: None,
+            database_url: "sqlite::memory:".into(),
+        };
+        Xanterella::new(runner, Device::Cli, paths)
+    }
 
     pub fn mock_output(code: i32, stdout: &str, stderr: &str) -> IoResult<Output> {
         Ok(Output {

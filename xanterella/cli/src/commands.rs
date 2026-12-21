@@ -1,22 +1,38 @@
-use clap::{CommandFactory, Parser, Subcommand, value_parser};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum, value_parser};
 use clap_complete::Shell;
+use thiserror::Error;
 use xanterella_core::{
-    Xanterella, XanterellaInstall,
     config::{
         NixChecking::{False, PauseFor, True},
         SettingKey, SettingValue,
     },
-    xanterella::RealCommandRunner,
+    prolyxena::ExtractError,
 };
 
 use crate::{
     execute::*,
+    generation::show_generations,
     server::{
-        import::import,
-        requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
-        settings::{change_setting, get_setting},
+        import::{EndpointType, ImportError, import},
+        info::{InfoError, show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
+        requests::{RequestError, request_check, request_clear, request_deployment, request_generate, request_wipe},
+        settings::{SettingsError, change_setting, get_setting},
     },
 };
+
+#[derive(Debug, Error)]
+pub enum CliError {
+    #[error("Import Fehlgeschlagen: {0}")]
+    Import(#[from] ImportError),
+    #[error("Extraktion Fehlgeschlagen: {0}")]
+    Extraction(#[from] ExtractError),
+    #[error("Request Fehlgeschlagen: {0}")]
+    Request(#[from] RequestError),
+    #[error("Info fetching Fehlgeschlagen: {0}")]
+    Info(#[from] InfoError),
+    #[error("Settings: {0}")]
+    Settings(#[from] SettingsError),
+}
 
 #[derive(Parser)]
 #[command(name = "Xanterella")]
@@ -28,14 +44,33 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
-    Ping {
-        ip: String,
-    },
     Extract {
         #[arg(short, long)]
         flake: Option<String>,
     },
-    Import {
+    #[command(alias = "create")]
+    Add {
+        #[arg(short = 'H', long)]
+        hosts: bool,
+        #[arg(short, long)]
+        profiles: bool,
+        #[arg(short, long)]
+        modules: bool,
+        #[arg(short, long)]
+        templates: bool,
+        #[arg(short, long)]
+        raw: bool,
+        #[arg(short, long)]
+        all: bool,
+
+        #[arg(short, long)]
+        flake: Option<String>,
+
+        #[arg(short, long)]
+        url: Option<String>,
+    },
+    #[command(alias = "Import")]
+    Update {
         #[arg(short = 'H', long)]
         hosts: bool,
         #[arg(short, long)]
@@ -77,6 +112,23 @@ pub enum Commands {
 
         hosts: Vec<String>,
     },
+    #[command(alias = "runs")]
+    Generations {
+        url: Option<String>,
+
+        #[command(subcommand)]
+        action: CommandsGenerations,
+    },
+    #[command(alias = "config-info")]
+    Info {
+        #[arg(long)]
+        url: Option<String>,
+
+        #[command(subcommand)]
+        action: CommandInfoActions,
+        #[arg(value_enum, default_value_t = DisplayOption::Default)]
+        display: DisplayOption,
+    },
     #[command(alias = "setting")]
     Settings {
         #[arg(short, long)]
@@ -89,6 +141,31 @@ pub enum Commands {
         #[arg(value_enum)]
         shell: Shell,
     },
+}
+
+#[derive(Clone, ValueEnum)]
+pub enum DisplayOption {
+    Simple,
+    Default,
+    Json,
+    Toml,
+}
+
+#[derive(Subcommand)]
+pub enum CommandsGenerations {
+    Show {
+        #[arg(value_enum, default_value_t = DisplayOption::Default)]
+        display: DisplayOption,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum CommandInfoActions {
+    Hosts,
+    Profiles,
+    Modules,
+    Templates,
+    RawFiles,
 }
 
 #[derive(Subcommand)]
@@ -126,24 +203,16 @@ pub enum CommandsSettingsActionsChangeFlakeCheck {
         runs: u8,
     },
 }
-
-pub async fn cli_parse() {
+#[allow(clippy::result_unit_err)]
+pub async fn cli_parse() -> Result<(), CliError> {
     let cli = Cli::parse();
     match &cli.command {
-        Commands::Ping {
-            ip,
-        } => {
-            let xanterella = Xanterella::new(RealCommandRunner);
-            let mut installer = XanterellaInstall::new(xanterella);
-            installer.set_ip(ip);
-            let _ = installer.ping();
-        }
         Commands::Extract {
             flake,
         } => {
-            execute_extract(flake.as_deref()).await;
+            execute_extract(flake.as_deref()).await?;
         }
-        Commands::Import {
+        Commands::Add {
             flake,
             url,
             hosts,
@@ -153,34 +222,99 @@ pub async fn cli_parse() {
             raw,
             all,
         } => {
-            import(flake.as_deref(), url.as_deref(), hosts, profiles, modules, templates, raw, all).await;
+            import(
+                flake.as_deref(),
+                url.as_deref(),
+                hosts,
+                profiles,
+                modules,
+                templates,
+                raw,
+                all,
+                EndpointType::Create,
+            )
+            .await?;
+        }
+        Commands::Update {
+            flake,
+            url,
+            hosts,
+            profiles,
+            modules,
+            templates,
+            raw,
+            all,
+        } => {
+            import(
+                flake.as_deref(),
+                url.as_deref(),
+                hosts,
+                profiles,
+                modules,
+                templates,
+                raw,
+                all,
+                EndpointType::Update,
+            )
+            .await?;
         }
         Commands::Clear {
             url,
         } => {
-            let _ = request_clear(url.as_deref()).await;
+            request_clear(url.as_deref()).await?;
         }
         Commands::Generate {
             url,
         } => {
-            let _ = request_generate(url.as_deref()).await;
+            request_generate(url.as_deref()).await?;
         }
         Commands::Wipe {
             url,
         } => {
-            let _ = request_wipe(url.as_deref()).await;
+            request_wipe(url.as_deref()).await?;
         }
         Commands::Check {
             url,
         } => {
-            let _ = request_check(url.as_deref()).await;
+            request_check(url.as_deref()).await?;
         }
         Commands::Deploy {
             url,
             hosts,
         } => {
-            let _ = request_deployment(url.as_deref(), hosts).await;
+            request_deployment(url.as_deref(), hosts).await?;
         }
+        Commands::Generations {
+            url,
+            action,
+        } => match &action {
+            CommandsGenerations::Show {
+                display,
+            } => {
+                show_generations(url.as_deref(), display).await?;
+            }
+        },
+        Commands::Info {
+            url,
+            action,
+            display,
+        } => match &action {
+            CommandInfoActions::Hosts => {
+                show_hosts(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Profiles => {
+                show_profiles(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Modules => {
+                show_modules(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Templates => {
+                show_templates(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::RawFiles => {
+                show_raw_files(url.as_deref(), display).await?;
+            }
+        },
         Commands::Settings {
             url,
             action,
@@ -189,10 +323,10 @@ pub async fn cli_parse() {
                 setting,
             } => match &setting {
                 CommandsSettingsActionsShow::FlakeCheck => {
-                    let _ = get_setting(url.as_deref(), SettingKey::FlakeCheck).await;
+                    get_setting(url.as_deref(), SettingKey::FlakeCheck).await?;
                 }
                 CommandsSettingsActionsShow::GitProvider => {
-                    let _ = get_setting(url.as_deref(), SettingKey::GitProvider).await;
+                    get_setting(url.as_deref(), SettingKey::GitProvider).await?;
                 }
             },
             CommandsSettingsActions::Change {
@@ -202,15 +336,15 @@ pub async fn cli_parse() {
                     action,
                 } => match &action {
                     CommandsSettingsActionsChangeFlakeCheck::Enable => {
-                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(True)).await;
+                        change_setting(url.as_deref(), SettingValue::FlakeCheck(True)).await?;
                     }
                     CommandsSettingsActionsChangeFlakeCheck::Disable => {
-                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(False)).await;
+                        change_setting(url.as_deref(), SettingValue::FlakeCheck(False)).await?;
                     }
                     CommandsSettingsActionsChangeFlakeCheck::Pause {
                         runs,
                     } => {
-                        let _ = change_setting(url.as_deref(), SettingValue::FlakeCheck(PauseFor(*runs))).await;
+                        change_setting(url.as_deref(), SettingValue::FlakeCheck(PauseFor(*runs))).await?;
                     }
                 },
             },
@@ -221,6 +355,7 @@ pub async fn cli_parse() {
             clap_complete::generate(*shell, &mut Cli::command(), "xanterella-cli", &mut std::io::stdout());
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

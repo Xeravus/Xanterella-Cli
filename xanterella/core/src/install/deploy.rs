@@ -162,9 +162,11 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
-    use crate::{Xanterella, test_helpers::mock_ok, xanterella::MockCommandRunner};
+    use crate::{
+        test_helpers::{mock_app, mock_ok},
+        xanterella::MockCommandRunner,
+    };
 
     #[test]
     fn test_mock_nix_build() {
@@ -177,7 +179,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         let result = xanterellainstall.nix_build();
         assert!(result.is_ok());
@@ -192,7 +194,7 @@ mod tests {
             program == "sh" && args == ["-c", "nix-store --export $(nix.store -qR ./result) | zstd -T0 -3 | ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -C root@127.0.0.1 'zstdcat | nix-store --store /mnt --import'"] 
         }).times(1).returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.nix_copy();
@@ -219,7 +221,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.prep_sys();
@@ -235,7 +237,7 @@ mod tests {
             program == "ssh" && args == ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "root@127.0.0.1", "NIXOS_INSTALL_BOOTLOADER=1 nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/activate'"] 
         }).times(1).returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.activate_sys();
@@ -251,7 +253,7 @@ mod tests {
             program == "ssh" && args == ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "root@127.0.0.1", "nixos-enter --root /mnt --command 'NIXOS_INSTALL_BOOTLOADER=1 /nix/var/nix/profiles/system/bin/switch-to-configuration boot'"] 
         }).times(1).returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.activate_bootloader();
@@ -278,7 +280,7 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
         let result = xanterellainstall.reboot_sys();

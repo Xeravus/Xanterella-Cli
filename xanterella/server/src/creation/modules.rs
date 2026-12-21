@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
     database::db::DBModul,
-    prolyxena::CreateModul,
+    hashing::ImportOutcome,
+    prolyxena::{CompareHash, CreateModul},
     xanterella::{EventFormat, EventState},
 };
 
@@ -28,6 +29,7 @@ pub struct ModulesResponse {
     pub category: String,
     pub options: String,
     pub config: String,
+    pub hash: Option<String>,
 }
 
 impl From<DBModul> for ModulesResponse {
@@ -39,6 +41,7 @@ impl From<DBModul> for ModulesResponse {
             category: db_modul.category,
             options: db_modul.options.0.format_nix_values(),
             config: db_modul.config.0.format_nix_values(),
+            hash: db_modul.hash,
         }
     }
 }
@@ -50,11 +53,7 @@ pub async fn create_modul(
         state: EventState::Run,
         step: format!("Add Modul '{}'", payload.name),
     });
-    state
-        .db
-        .add_modul(&payload.name, &payload.desc, &payload.category, payload.options, payload.config)
-        .await
-        .map_err(|_| ApiError::InternalError)?;
+    state.db.add_modul(&payload).await.map_err(|_| ApiError::InternalError)?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -65,6 +64,32 @@ pub async fn create_modul(
         "status": "success",
         "modulname": payload.name
     })))
+}
+
+pub async fn update_modul(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CreateModul>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: format!("Update Modul '{}'", payload.name),
+    });
+
+    state.db.import_modul(&payload).await.map_err(|_| ApiError::InternalError)?;
+
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: format!("Modul '{}' updated", payload.name),
+    });
+    Ok(Json(json!({
+        "status": "success",
+        "modulname": payload.name,
+    })))
+}
+
+pub async fn compare_modul_hash(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CompareHash>,
+) -> Result<Json<ImportOutcome>, ApiError> {
+    Ok(Json(state.db.modul_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
 }
 
 pub async fn delete_modul(

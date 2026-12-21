@@ -13,50 +13,73 @@ use prolyxena::engine::lexer::vfs::*;
 use serde_json::{Value, json};
 use tokio_stream::{Stream, StreamExt, wrappers::BroadcastStream};
 use xanterella_core::{
-    Xanterella, XanterellaInstall,
+    XanterellaInstall,
     prolyxena::Nixtractor,
-    xanterella::{EventFormat, EventState, RealCommandRunner},
+    xanterella::{EventFormat, EventState},
 };
 
 use crate::{
     ApiError, AppState,
     config::check_config,
+    creation::{
+        generation::{check_generation, create_generation, list_generations, update_generation},
+        hosts::{
+            check_host, compare_host_hash, create_host, delete_host, host_add_option, host_add_profile,
+            host_remove_option, host_remove_profile, list_hosts, update_host,
+        },
+        modules::{check_modul, compare_modul_hash, create_modul, delete_modul, list_modules, update_modul},
+        profiles::{
+            check_profile, compare_profile_hash, create_profile, delete_profile, list_profiles, profile_add_option,
+            profile_remove_option, update_profile,
+        },
+        raw::{check_raw, compare_raw_hash, create_raw, delete_raw, list_raw, update_raw},
+        templates::{
+            check_template, compare_template_hash, create_template, delete_template, list_templates, update_template,
+        },
+    },
     deploy::{deploy_all, deploy_selected},
     generate::generate_config,
-    hosts::{
-        check_host, create_host, delete_host, host_add_option, host_add_profile, host_remove_option,
-        host_remove_profile, list_hosts,
-    },
-    modules::{check_modul, create_modul, delete_modul, list_modules},
-    profiles::{
-        check_profile, create_profile, delete_profile, list_profiles, profile_add_option, profile_remove_option,
-    },
-    raw::{check_raw, create_raw, delete_raw, list_raw},
     settings::{change_setting, get_setting},
-    templates::{check_template, create_template, delete_template, list_templates},
 };
 
 pub fn create_app(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/", get(dashboard))
         .route("/health", get(health_check))
-        .route("/ping/:ip", get(get_ping))
         .route("/stream", get(event_stream))
         .route("/extract", get(extract_configs))
         .route("/clear", get(clear))
-        .route("/hosts", get(list_hosts).post(create_host))
+        .route("/hosts", get(list_hosts))
+        .route("/hosts/create", post(create_host))
+        .route("/hosts/update", post(update_host))
+        .route("/hosts/hash", post(compare_host_hash))
         .route("/hosts/:hostname", get(check_host).delete(delete_host))
         .route("/hosts/:hostname/profiles", post(host_add_profile).delete(host_remove_profile))
         .route("/hosts/:hostname/option", post(host_add_option).delete(host_remove_option))
-        .route("/profiles", get(list_profiles).post(create_profile))
+        .route("/profiles", get(list_profiles))
+        .route("/profiles/create", post(create_profile))
+        .route("/profiles/update", post(update_profile))
+        .route("/profiles/hash", post(compare_profile_hash))
         .route("/profiles/:name", get(check_profile).delete(delete_profile))
         .route("/profiles/:name/option", post(profile_add_option).delete(profile_remove_option))
-        .route("/modules", get(list_modules).post(create_modul))
+        .route("/modules", get(list_modules))
+        .route("/modules/create", post(create_modul))
+        .route("/modules/update", post(update_modul))
+        .route("/modules/hash", post(compare_modul_hash))
         .route("/modules/:name", get(check_modul).delete(delete_modul))
-        .route("/templates", get(list_templates).post(create_template))
+        .route("/templates", get(list_templates))
+        .route("/templates/create", post(create_template))
+        .route("/templates/update", post(update_template))
+        .route("/templates/hash", post(compare_template_hash))
         .route("/templates/:name", get(check_template).delete(delete_template))
-        .route("/raw", get(list_raw).post(create_raw))
+        .route("/raw", get(list_raw))
+        .route("/raw/create", post(create_raw))
+        .route("/raw/update", post(update_raw))
+        .route("/raw/hash", post(compare_raw_hash))
         .route("/raw/:name", get(check_raw).delete(delete_raw))
+        .route("/generations", get(create_generation).post(update_generation))
+        .route("/generations/:id", get(check_generation))
+        .route("/generations/list", get(list_generations))
         .route("/deploy", get(deploy_all).post(deploy_selected))
         .route("/config/check", get(check_config))
         .route("/settings", get(get_setting).post(change_setting))
@@ -82,8 +105,7 @@ pub async fn event_stream(State(state): State<Arc<AppState>>) -> Sse<impl Stream
 }
 
 pub async fn get_ping(State(state): State<Arc<AppState>>, Path(ip): Path<String>) -> Result<Json<Value>, ApiError> {
-    let xanterella = Xanterella::new(RealCommandRunner);
-    let mut install = XanterellaInstall::new(xanterella);
+    let mut install = XanterellaInstall::new(state.xanterella.clone());
     install.xanterella.set_sender(state.tx.clone());
     install.set_ip(&ip);
 
@@ -162,39 +184,25 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
     });
 
     for h in &hosts {
-        if let Err(e) = state
-            .db
-            .add_host(
-                &h.hostname,
-                &h.ip,
-                h.system.clone(),
-                h.remote_deploy,
-                h.profiles.clone(),
-                h.hardware.clone(),
-                h.options.clone(),
-                h.config.clone(),
-                h.imports.clone(),
-            )
-            .await
-        {
+        if let Err(e) = state.db.add_host(h).await {
             eprintln!("Sync-Fehler: Host '{}': {}", h.hostname, e);
         }
     }
 
     for p in &profiles {
-        if let Err(e) = state.db.add_profile(&p.name, &p.dir, p.options.clone()).await {
+        if let Err(e) = state.db.add_profile(p).await {
             eprintln!("Sync-Fehler: Profile '{}': {}", p.name, e);
         }
     }
 
     for m in &modules {
-        if let Err(e) = state.db.add_modul(&m.name, &m.desc, &m.category, m.options.clone(), m.config.clone()).await {
+        if let Err(e) = state.db.add_modul(m).await {
             eprintln!("Sync-Fehler: Modul '{}': {}", m.name, e);
         }
     }
 
     for t in &templates {
-        if let Err(e) = state.db.add_template(&t.name, &t.path, t.config.clone()).await {
+        if let Err(e) = state.db.add_template(t).await {
             eprintln!("Sync-Fehler: Template '{}': {}", t.name, e);
         }
     }
@@ -233,6 +241,7 @@ pub async fn clear(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Ap
 
 #[cfg(test)]
 mod tests {
+    use xanterella_core::prolyxena::CreateHost;
 
     use super::*;
     use crate::test_helper::tests_utils::test_state;
@@ -243,7 +252,17 @@ mod tests {
 
         state
             .db
-            .add_host("delete-me", "0.0.0.0", "x86-64_linux".to_string(), true, vec![], vec![], vec![], vec![], vec![])
+            .add_host(&CreateHost {
+                hostname: "delete-me".into(),
+                ip: "0.0.0.0".into(),
+                system: "x86-64_linux".to_string(),
+                remote_deploy: true,
+                profiles: vec![],
+                hardware: vec![],
+                options: vec![],
+                config: vec![],
+                imports: vec![],
+            })
             .await
             .unwrap();
 
