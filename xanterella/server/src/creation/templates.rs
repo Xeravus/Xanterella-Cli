@@ -8,7 +8,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
     database::db::DBTemplate,
-    prolyxena::CreateTemplate,
+    hashing::ImportOutcome,
+    prolyxena::{CompareHash, CreateTemplate},
     xanterella::{EventFormat, EventState},
 };
 
@@ -26,6 +27,7 @@ pub struct TemplatesResponse {
     pub name: String,
     pub path: String,
     pub config: String,
+    pub hash: Option<String>,
 }
 
 impl From<DBTemplate> for TemplatesResponse {
@@ -35,6 +37,7 @@ impl From<DBTemplate> for TemplatesResponse {
             name: db_template.name,
             path: db_template.path,
             config: db_template.config.0.format_nix_values(),
+            hash: db_template.hash,
         }
     }
 }
@@ -46,7 +49,7 @@ pub async fn create_template(
         state: EventState::Run,
         step: format!("Add Template '{}'", payload.name),
     });
-    state.db.add_template(&payload.name, &payload.path, payload.config).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_template(&payload).await.map_err(|_| ApiError::InternalError)?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -57,6 +60,32 @@ pub async fn create_template(
         "status": "success",
         "name": payload.name
     })))
+}
+
+pub async fn update_template(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CreateTemplate>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: format!("Update Template '{}'", payload.name),
+    });
+
+    state.db.import_template(&payload).await.map_err(|_| ApiError::InternalError)?;
+
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: format!("Template '{}' updated", payload.name),
+    });
+    Ok(Json(json!({
+        "status": "success",
+        "name": payload.name,
+    })))
+}
+
+pub async fn compare_template_hash(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CompareHash>,
+) -> Result<Json<ImportOutcome>, ApiError> {
+    Ok(Json(state.db.template_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
 }
 
 pub async fn delete_template(

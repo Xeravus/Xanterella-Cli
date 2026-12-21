@@ -6,18 +6,37 @@ impl Database {
     }
 
     pub async fn get_generation(&self, id: i64) -> Result<Option<DBGeneration>, sqlx::Error> {
-        sqlx::query_as("SELECT id, created_at AS date, status FROM generation WHERE id = ?")
-            .bind(id)
-            .fetch_optional(&self.pool)
-            .await
+        sqlx::query_as(
+            r#"
+            SELECT
+                id,
+                created_at AS date,
+                status
+            FROM generation
+            WHERE id = ?
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
     }
 
     /// Returns every generation started during this UTC Unix second, newest ID first.
     pub async fn get_generations(&self, date: i64) -> Result<Vec<DBGeneration>, sqlx::Error> {
-        sqlx::query_as("SELECT id, created_at AS date, status FROM generation WHERE created_at = ? ORDER BY id DESC")
-            .bind(date)
-            .fetch_all(&self.pool)
-            .await
+        sqlx::query_as(
+            r#"
+            SELECT
+                id,
+                created_at AS date,
+                status
+            FROM generation
+            WHERE created_at = ?
+            ORDER BY id DESC
+            "#,
+        )
+        .bind(date)
+        .fetch_all(&self.pool)
+        .await
     }
 
     pub async fn get_last_generation(&self) -> Result<Option<i64>, sqlx::Error> {
@@ -25,17 +44,32 @@ impl Database {
     }
 
     pub async fn list_generations(&self) -> Result<Vec<DBGeneration>, sqlx::Error> {
-        sqlx::query_as("SELECT id, created_at AS date, status FROM generation ORDER BY id DESC")
-            .fetch_all(&self.pool)
-            .await
+        sqlx::query_as(
+            r#"
+            SELECT
+                id,
+                created_at AS date,
+                status
+            FROM generation
+            ORDER BY id DESC
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await
     }
 
     pub async fn update_generation_status(&self, id: i64, status: &GenerationStatus) -> Result<u64, sqlx::Error> {
-        let result = sqlx::query("UPDATE generation SET status = ? WHERE id = ? AND status = 'started'")
-            .bind(status)
-            .bind(id)
-            .execute(&self.pool)
-            .await?;
+        let result = sqlx::query(
+            r#"
+            UPDATE generation
+            SET status = ?
+            WHERE id = ? AND status = 'started'
+            "#,
+        )
+        .bind(status)
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
         Ok(result.rows_affected())
     }
 
@@ -80,7 +114,15 @@ mod tests {
     #[tokio::test]
     async fn timestamp_lookup_keeps_runs_started_in_the_same_second() {
         let db = setup_test_db().await;
-        sqlx::query("INSERT INTO generation (created_at) VALUES (100), (101), (100)").execute(&db.pool).await.unwrap();
+        sqlx::query(
+            r#"
+            INSERT INTO generation (created_at)
+            VALUES (100), (101), (100)
+            "#,
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
         let all = db.list_generations().await.unwrap();
         assert_eq!(all.iter().map(|run| run.id).collect::<Vec<_>>(), [3, 2, 1]);
         let matching = db.get_generations(100).await.unwrap();

@@ -5,7 +5,7 @@ mod support;
 
 use mockito::{Matcher, Server};
 use serde_json::json;
-use xanterella_cli::{execute::execute_extract, server::import::import};
+use xanterella_cli::execute::execute_extract;
 
 #[tokio::test]
 async fn imports_each_resource_from_a_real_flake() {
@@ -16,16 +16,23 @@ async fn imports_each_resource_from_a_real_flake() {
     let mut server = Server::new_async().await;
     let mut expected = Vec::new();
     for (endpoint, fields) in [
-        ("/hosts", json!({"hostname":"worker","remote_deploy":true})),
-        ("/profiles", json!({"name":"worker","dir":"apps"})),
-        ("/modules", json!({"name":"editor","category":"tools"})),
-        ("/templates", json!({"path":"flake.nix"})),
-        ("/templates", json!({"path":"flake-modules/packages.nix"})),
-        ("/raw", json!({"name":"icon.bin","path":"icon.bin","content":[255,0,1],"readable":false})),
+        ("/hosts/create", json!({"hostname":"worker","remote_deploy":true})),
+        ("/profiles/create", json!({"name":"worker","dir":"apps"})),
+        ("/modules/create", json!({"name":"editor","category":"tools"})),
+        ("/templates/create", json!({"path":"flake.nix"})),
+        ("/templates/create", json!({"path":"flake-modules/packages.nix"})),
+        ("/raw/create", json!({"name":"icon.bin","path":"icon.bin","content":[255,0,1],"readable":false})),
     ] {
         expected.push(server.mock("POST", endpoint).match_body(Matcher::PartialJson(fields)).create_async().await);
     }
-    import(Some(path), Some(&server.host_with_port()), &false, &false, &false, &false, &false, &true).await;
+    let config_dir = support::TestDir::new();
+    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_xanterella-cli"))
+        .args(["add", "--flake", path, "--url", &server.host_with_port(), "--all"])
+        .env("XANTERELLA_CONFIG", config_dir.path().join("cli.toml"))
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     for request in expected {
         request.assert_async().await;
     }
@@ -39,7 +46,7 @@ async fn import_uses_config_when_flake_and_url_are_omitted() {
     flake::write_flake(dir.path());
     let mut server = Server::new_async().await;
     let request = server
-        .mock("POST", "/hosts")
+        .mock("POST", "/hosts/create")
         .match_body(Matcher::PartialJson(json!({"hostname": "worker"})))
         .create_async()
         .await;
@@ -59,7 +66,7 @@ async fn import_uses_config_when_flake_and_url_are_omitted() {
     .unwrap();
 
     let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_xanterella-cli"))
-        .args(["import", "--hosts"])
+        .args(["add", "--hosts"])
         .env("XANTERELLA_CONFIG", &paths.config_file)
         .env("XANTERELLA_DB", dir.path().join("unused.db"))
         .output()

@@ -7,8 +7,9 @@ use axum::{
 use serde::Serialize;
 use serde_json::{Value, json};
 use xanterella_core::{
-    database::db::DBModule,
-    prolyxena::CreateModul,
+    database::db::DBModul,
+    hashing::ImportOutcome,
+    prolyxena::{CompareHash, CreateModul},
     xanterella::{EventFormat, EventState},
 };
 
@@ -28,10 +29,11 @@ pub struct ModulesResponse {
     pub category: String,
     pub options: String,
     pub config: String,
+    pub hash: Option<String>,
 }
 
-impl From<DBModule> for ModulesResponse {
-    fn from(db_modul: DBModule) -> Self {
+impl From<DBModul> for ModulesResponse {
+    fn from(db_modul: DBModul) -> Self {
         Self {
             id: db_modul.id,
             name: db_modul.name,
@@ -39,6 +41,7 @@ impl From<DBModule> for ModulesResponse {
             category: db_modul.category,
             options: db_modul.options.0.format_nix_values(),
             config: db_modul.config.0.format_nix_values(),
+            hash: db_modul.hash,
         }
     }
 }
@@ -50,11 +53,7 @@ pub async fn create_modul(
         state: EventState::Run,
         step: format!("Add Modul '{}'", payload.name),
     });
-    state
-        .db
-        .add_modul(&payload.name, &payload.desc, &payload.category, payload.options, payload.config)
-        .await
-        .map_err(|_| ApiError::InternalError)?;
+    state.db.add_modul(&payload).await.map_err(|_| ApiError::InternalError)?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -65,6 +64,32 @@ pub async fn create_modul(
         "status": "success",
         "modulname": payload.name
     })))
+}
+
+pub async fn update_modul(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CreateModul>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Run,
+        step: format!("Update Modul '{}'", payload.name),
+    });
+
+    state.db.import_modul(&payload).await.map_err(|_| ApiError::InternalError)?;
+
+    let _ = state.tx.send(EventFormat {
+        state: EventState::Finish,
+        step: format!("Modul '{}' updated", payload.name),
+    });
+    Ok(Json(json!({
+        "status": "success",
+        "modulname": payload.name,
+    })))
+}
+
+pub async fn compare_modul_hash(
+    State(state): State<Arc<AppState>>, Json(payload): Json<CompareHash>,
+) -> Result<Json<ImportOutcome>, ApiError> {
+    Ok(Json(state.db.modul_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
 }
 
 pub async fn delete_modul(
@@ -102,7 +127,7 @@ pub async fn list_modules(State(state): State<Arc<AppState>>) -> Result<Json<Api
 
 pub async fn check_modul(
     State(state): State<Arc<AppState>>, Path(name): Path<String>,
-) -> Result<Json<DBModule>, ApiError> {
+) -> Result<Json<DBModul>, ApiError> {
     let modul = state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?;
     match modul {
         Some(h) => Ok(Json(h)),

@@ -9,7 +9,7 @@ use crate::{
     execute::*,
     generation::show_generations,
     server::{
-        import::import,
+        import::{EndpointType, import},
         info::{show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
         requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
         settings::{change_setting, get_setting},
@@ -30,7 +30,29 @@ pub enum Commands {
         #[arg(short, long)]
         flake: Option<String>,
     },
-    Import {
+    #[command(alias = "create")]
+    Add {
+        #[arg(short = 'H', long)]
+        hosts: bool,
+        #[arg(short, long)]
+        profiles: bool,
+        #[arg(short, long)]
+        modules: bool,
+        #[arg(short, long)]
+        templates: bool,
+        #[arg(short, long)]
+        raw: bool,
+        #[arg(short, long)]
+        all: bool,
+
+        #[arg(short, long)]
+        flake: Option<String>,
+
+        #[arg(short, long)]
+        url: Option<String>,
+    },
+    #[command(alias = "Import")]
+    Update {
         #[arg(short = 'H', long)]
         hosts: bool,
         #[arg(short, long)]
@@ -172,7 +194,7 @@ pub async fn cli_parse() -> Result<(), ()> {
         } => {
             execute_extract(flake.as_deref()).await;
         }
-        Commands::Import {
+        Commands::Add {
             flake,
             url,
             hosts,
@@ -182,7 +204,41 @@ pub async fn cli_parse() -> Result<(), ()> {
             raw,
             all,
         } => {
-            import(flake.as_deref(), url.as_deref(), hosts, profiles, modules, templates, raw, all).await;
+            import(
+                flake.as_deref(),
+                url.as_deref(),
+                hosts,
+                profiles,
+                modules,
+                templates,
+                raw,
+                all,
+                EndpointType::Create,
+            )
+            .await?;
+        }
+        Commands::Update {
+            flake,
+            url,
+            hosts,
+            profiles,
+            modules,
+            templates,
+            raw,
+            all,
+        } => {
+            import(
+                flake.as_deref(),
+                url.as_deref(),
+                hosts,
+                profiles,
+                modules,
+                templates,
+                raw,
+                all,
+                EndpointType::Update,
+            )
+            .await?;
         }
         Commands::Clear {
             url,

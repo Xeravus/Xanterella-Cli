@@ -1,34 +1,108 @@
 use sqlx::types::Json;
 
-use crate::database::db::{DBHost, Database};
+use crate::{
+    database::db::{DBHost, Database, compare_hash},
+    hashing::{ImportOutcome, content_hash},
+    prolyxena::CreateHost,
+};
 
 impl Database {
-    #[allow(clippy::too_many_arguments)]
-    pub async fn add_host(
-        &self, hostname: &str, ip: &str, system: String, remote_deploy: bool, profiles: Vec<serde_json::Value>,
-        hardware: Vec<serde_json::Value>, options: Vec<serde_json::Value>, config: Vec<serde_json::Value>,
-        imports: Vec<serde_json::Value>,
-    ) -> Result<(), sqlx::Error> {
-        let json_profiles = Json(profiles);
-        let json_hardware = Json(hardware);
-        let json_options = Json(options);
-        let json_config = Json(config);
-        let json_imports = Json(imports);
+    pub async fn add_host(&self, host: &CreateHost) -> Result<(), sqlx::Error> {
+        let hash = content_hash(&serde_json::to_vec(&host).unwrap());
+
+        let json_profiles = Json(&host.profiles);
+        let json_hardware = Json(&host.hardware);
+        let json_options = Json(&host.options);
+        let json_config = Json(&host.config);
+        let json_imports = Json(&host.imports);
         sqlx::query!(
-            "INSERT INTO hosts (hostname, ip, system, remote_deploy, profiles, hardware, options, config, imports) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            hostname,
-            ip,
-            system,
-            remote_deploy,
+            r#"
+            INSERT INTO hosts (
+                hostname,
+                ip,
+                system,
+                remote_deploy,
+                profiles,
+                hardware,
+                options,
+                config,
+                imports,
+                hash
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            "#,
+            host.hostname,
+            host.ip,
+            host.system,
+            host.remote_deploy,
             json_profiles,
             json_hardware,
             json_options,
             json_config,
-            json_imports
+            json_imports,
+            hash
         )
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    pub async fn update_host(&self, host: &CreateHost) -> Result<(), sqlx::Error> {
+        let hash = content_hash(&serde_json::to_vec(&host).unwrap());
+        let json_profiles = Json(&host.profiles);
+        let json_hardware = Json(&host.hardware);
+        let json_options = Json(&host.options);
+        let json_config = Json(&host.config);
+        let json_imports = Json(&host.imports);
+        sqlx::query!(
+            r#"
+            UPDATE hosts 
+            SET
+                hostname = ?,
+                ip = ?,
+                system = ?,
+                remote_deploy = ?,
+                profiles = ?,
+                hardware = ?,
+                options = ?,
+                config = ?,
+                imports = ?,
+                hash = ?
+            WHERE hostname = ?;
+            "#,
+            host.hostname,
+            host.ip,
+            host.system,
+            host.remote_deploy,
+            json_profiles,
+            json_hardware,
+            json_options,
+            json_config,
+            json_imports,
+            hash,
+            host.hostname
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn import_host(&self, host: &CreateHost) -> Result<(), sqlx::Error> {
+        let hash = content_hash(&serde_json::to_vec(&host).unwrap());
+        let db_host = self.get_host(&host.hostname).await?;
+        match compare_hash(db_host.as_ref(), &hash) {
+            ImportOutcome::Created => {
+                self.add_host(host).await?;
+                Ok(())
+            }
+            ImportOutcome::Updated => self.update_host(host).await,
+            ImportOutcome::Unchanged => Ok(()),
+        }
+    }
+
+    pub async fn host_compare_hash(&self, hostname: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
+        let host = self.get_host(hostname).await?;
+        Ok(compare_hash(host.as_ref(), &hash))
     }
 
     pub async fn delete_host(&self, hostname: &str) -> Result<u64, sqlx::Error> {
@@ -37,14 +111,52 @@ impl Database {
     }
 
     pub async fn get_host(&self, hostname: &str) -> Result<Option<DBHost>, sqlx::Error> {
-        let host = sqlx::query_as!(DBHost, "SELECT id as 'id!', hostname, ip, system, remote_deploy, profiles as 'profiles: Json<Vec<serde_json::Value>>', hardware as 'hardware: Json<Vec<serde_json::Value>>', options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>', imports as 'imports: Json<Vec<serde_json::Value>>' FROM hosts WHERE hostname = ?", hostname)
-            .fetch_optional(&self.pool)
-            .await?;
+        let host = sqlx::query_as!(
+            DBHost,
+            r#"
+            SELECT
+                id as 'id!',
+                hostname,
+                ip,
+                system,
+                remote_deploy,
+                profiles as 'profiles: Json<Vec<serde_json::Value>>',
+                hardware as 'hardware: Json<Vec<serde_json::Value>>',
+                options as 'options: Json<Vec<serde_json::Value>>',
+                config as 'config: Json<Vec<serde_json::Value>>',
+                imports as 'imports: Json<Vec<serde_json::Value>>',
+                hash
+            FROM hosts
+            WHERE hostname = ?
+            "#,
+            hostname
+        )
+        .fetch_optional(&self.pool)
+        .await?;
         Ok(host)
     }
 
     pub async fn list_hosts(&self) -> Result<Vec<DBHost>, sqlx::Error> {
-        let hosts = sqlx::query_as!(DBHost, "SELECT id as 'id!', hostname, ip, system, remote_deploy, profiles as 'profiles: Json<Vec<serde_json::Value>>', hardware as 'hardware: Json<Vec<serde_json::Value>>', options as 'options: Json<Vec<serde_json::Value>>', config as 'config: Json<Vec<serde_json::Value>>', imports as 'imports: Json<Vec<serde_json::Value>>' FROM hosts").fetch_all(&self.pool).await?;
+        let hosts = sqlx::query_as!(
+            DBHost,
+            r#"
+            SELECT
+                id as 'id!',
+                hostname,
+                ip,
+                system,
+                remote_deploy,
+                profiles as 'profiles: Json<Vec<serde_json::Value>>',
+                hardware as 'hardware: Json<Vec<serde_json::Value>>',
+                options as 'options: Json<Vec<serde_json::Value>>',
+                config as 'config: Json<Vec<serde_json::Value>>',
+                imports as 'imports: Json<Vec<serde_json::Value>>',
+                hash
+            FROM hosts
+            "#
+        )
+        .fetch_all(&self.pool)
+        .await?;
         Ok(hosts)
     }
 
@@ -54,10 +166,7 @@ impl Database {
             None => return Err(sqlx::Error::RowNotFound),
         };
         host.profiles.0.push(profile);
-        let json_host = Json(host.profiles.0);
-        sqlx::query!("UPDATE hosts SET profiles = ? WHERE hostname = ?", json_host, hostname)
-            .execute(&self.pool)
-            .await?;
+        self.update_host(&CreateHost::from(host)).await?;
         Ok(())
     }
 
@@ -69,10 +178,7 @@ impl Database {
         if let Some(index) = host.profiles.0.iter().position(|e| *e == profile) {
             host.profiles.0.swap_remove(index);
         }
-        let json_host = Json(host.profiles.0);
-        sqlx::query!("UPDATE hosts SET profiles = ? WHERE hostname = ?", json_host, hostname)
-            .execute(&self.pool)
-            .await?;
+        self.update_host(&CreateHost::from(host)).await?;
         Ok(())
     }
 
@@ -82,10 +188,7 @@ impl Database {
             None => return Err(sqlx::Error::RowNotFound),
         };
         host.options.0.push(option);
-        let json_host = Json(host.options.0);
-        sqlx::query!("UPDATE hosts SET options = ? WHERE hostname = ?", json_host, hostname)
-            .execute(&self.pool)
-            .await?;
+        self.update_host(&CreateHost::from(host)).await?;
         Ok(())
     }
 
@@ -97,10 +200,7 @@ impl Database {
         if let Some(index) = host.options.0.iter().position(|e| *e == option) {
             host.options.0.swap_remove(index);
         }
-        let json_host = Json(host.options.0);
-        sqlx::query!("UPDATE hosts SET options = ? WHERE hostname = ?", json_host, hostname)
-            .execute(&self.pool)
-            .await?;
+        self.update_host(&CreateHost::from(host)).await?;
         Ok(())
     }
 }
@@ -109,7 +209,7 @@ impl Database {
 mod tests {
     use serde_json::json;
 
-    use crate::database::tests_utils::setup_test_db;
+    use crate::{database::tests_utils::setup_test_db, prolyxena::CreateHost};
 
     #[tokio::test]
     async fn db_add_host_and_list_hosts() {
@@ -120,9 +220,19 @@ mod tests {
         let config = vec![json!({"sys.enable": true})];
         let imports = vec![json!({"sys.enable": true})];
 
-        db.add_host("hostname", "ip", "system".to_string(), true, profiles, hardware, options, config, imports)
-            .await
-            .expect("Fehler beim Hinzufügen des Hosts");
+        db.add_host(&CreateHost {
+            hostname: "hostname".into(),
+            ip: "ip".into(),
+            system: "system".to_string(),
+            remote_deploy: true,
+            profiles,
+            hardware,
+            options,
+            config,
+            imports,
+        })
+        .await
+        .expect("Fehler beim Hinzufügen des Hosts");
 
         let hosts = db.list_hosts().await.expect("Fehler beim Auslesen");
         assert_eq!(hosts.len(), 1);
@@ -144,32 +254,32 @@ mod tests {
         let options = vec![json!({"sys.enable": true})];
         let config = vec![json!({"sys.enable": true})];
         let imports = vec![json!({"sys.enable": true})];
-        db.add_host(
-            "dup-node",
-            "1.1.1.1",
-            "x86-64_linux".to_string(),
-            true,
-            profiles.clone(),
-            hardware.clone(),
-            options.clone(),
-            config.clone(),
-            imports.clone(),
-        )
+        db.add_host(&CreateHost {
+            hostname: "dup-node".into(),
+            ip: "1.1.1.1".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
+            profiles: profiles.clone(),
+            hardware: hardware.clone(),
+            options: options.clone(),
+            config: config.clone(),
+            imports: imports.clone(),
+        })
         .await
         .unwrap();
 
         let result = db
-            .add_host(
-                "dup-node",
-                "2.2.2.2",
-                "x86-64_linux".to_string(),
-                true,
+            .add_host(&CreateHost {
+                hostname: "dup-node".into(),
+                ip: "2.2.2.2".into(),
+                system: "x86-64_linux".to_string(),
+                remote_deploy: true,
                 profiles,
                 hardware,
                 options,
                 config,
                 imports,
-            )
+            })
             .await;
         assert!(result.is_err(), "Das Hinzufügen eines Duplikats sollte einen Fehler werfen");
     }
@@ -182,9 +292,19 @@ mod tests {
         let options = vec![json!({"sys.enable": true})];
         let config = vec![json!({"sys.enable": true})];
         let imports = vec![json!({"sys.enable": true})];
-        db.add_host("test", "1.1.1.1", "x86-64_linux".to_string(), true, profiles, hardware, options, config, imports)
-            .await
-            .unwrap();
+        db.add_host(&CreateHost {
+            hostname: "test".into(),
+            ip: "1.1.1.1".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
+            profiles,
+            hardware,
+            options,
+            config,
+            imports,
+        })
+        .await
+        .unwrap();
 
         let exist = db.get_host("test").await.unwrap();
         assert!(exist.is_some());
@@ -201,17 +321,17 @@ mod tests {
         let options = vec![json!({"sys.enable": true})];
         let config = vec![json!({"sys.enable": true})];
         let imports = vec![json!({"sys.enable": true})];
-        db.add_host(
-            "delete-me",
-            "1.1.1.1",
-            "x86-64_linux".to_string(),
-            true,
+        db.add_host(&CreateHost {
+            hostname: "delete-me".into(),
+            ip: "1.1.1.1".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
             profiles,
             hardware,
             options,
             config,
             imports,
-        )
+        })
         .await
         .unwrap();
 
@@ -230,17 +350,17 @@ mod tests {
         let options = vec![json!({"sys.enable": true})];
         let config = vec![json!({"sys.enable": true})];
         let imports = vec![json!({"sys.enable": true})];
-        db.add_host(
-            "profile-node",
-            "1.1.1.1",
-            "x86-64_linux".to_string(),
-            true,
+        db.add_host(&CreateHost {
+            hostname: "profile-node".into(),
+            ip: "1.1.1.1".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
             profiles,
             hardware,
             options,
             config,
             imports,
-        )
+        })
         .await
         .unwrap();
 
@@ -263,17 +383,17 @@ mod tests {
     #[tokio::test]
     async fn db_options_crud() {
         let db = setup_test_db().await;
-        db.add_host(
-            "options-node",
-            "10.10.10.10",
-            "x86-64_linux".to_string(),
-            true,
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-        )
+        db.add_host(&CreateHost {
+            hostname: "options-node".into(),
+            ip: "10.10.10.10".into(),
+            system: "x86-64_linux".to_string(),
+            remote_deploy: true,
+            profiles: vec![],
+            hardware: vec![],
+            options: vec![],
+            config: vec![],
+            imports: vec![],
+        })
         .await
         .unwrap();
 

@@ -11,6 +11,8 @@ use serde_json::Value;
 use tokio::task::spawn_blocking;
 use walkdir::{DirEntry, WalkDir};
 
+use crate::database::db::{DBHost, DBModul, DBProfile, DBRaw, DBTemplate};
+
 pub struct Nixtractor<'a> {
     pub prolyxena: &'a mut FsData,
 }
@@ -28,11 +30,37 @@ pub struct CreateHost {
     pub imports: Vec<Value>,
 }
 
+impl From<DBHost> for CreateHost {
+    fn from(db_host: DBHost) -> Self {
+        Self {
+            hostname: db_host.hostname,
+            ip: db_host.ip,
+            system: db_host.system,
+            remote_deploy: db_host.remote_deploy,
+            profiles: db_host.profiles.0,
+            hardware: db_host.hardware.0,
+            options: db_host.options.0,
+            config: db_host.config.0,
+            imports: db_host.imports.0,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CreateProfile {
     pub name: String,
     pub dir: String,
     pub options: Vec<Value>,
+}
+
+impl From<DBProfile> for CreateProfile {
+    fn from(db_profile: DBProfile) -> Self {
+        Self {
+            name: db_profile.name,
+            dir: db_profile.dir,
+            options: db_profile.options.0,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -44,11 +72,33 @@ pub struct CreateModul {
     pub config: Vec<Value>,
 }
 
+impl From<DBModul> for CreateModul {
+    fn from(db_modul: DBModul) -> Self {
+        Self {
+            name: db_modul.name,
+            desc: db_modul.desc,
+            category: db_modul.category,
+            options: db_modul.options.0,
+            config: db_modul.config.0,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CreateTemplate {
     pub name: String,
     pub path: String,
     pub config: Vec<Value>,
+}
+
+impl From<DBTemplate> for CreateTemplate {
+    fn from(db_template: DBTemplate) -> Self {
+        Self {
+            name: db_template.name,
+            path: db_template.path,
+            config: db_template.config.0,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -57,6 +107,23 @@ pub struct CreateRaw {
     pub path: String,
     pub content: Vec<u8>,
     pub readable: bool,
+}
+
+impl From<DBRaw> for CreateRaw {
+    fn from(db_raw: DBRaw) -> Self {
+        Self {
+            name: db_raw.name,
+            path: db_raw.path,
+            content: db_raw.content,
+            readable: db_raw.readable,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CompareHash {
+    pub name: String,
+    pub hash: String,
 }
 
 impl<'a> Nixtractor<'a> {

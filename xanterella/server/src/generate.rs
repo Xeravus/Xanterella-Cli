@@ -13,7 +13,7 @@ use prolyxena::engine::{formater::write::Write as WalkTree, generator::generate:
 use serde_json::{Value, json};
 use xanterella_core::{
     EventsFailed, Xanterella,
-    database::db::{DBHost, DBModule, DBProfile, DBRaw, DBTemplate, GenerationStatus},
+    database::db::{DBHost, DBModul, DBProfile, DBRaw, DBTemplate, GenerationStatus},
     git::GitManager,
     xanterella::{CommandRunner, EventFormat, EventState},
 };
@@ -62,7 +62,7 @@ pub trait FormatModules {
     fn into_format(self) -> ModulesResponse;
 }
 
-impl FormatModules for DBModule {
+impl FormatModules for DBModul {
     fn into_format(self) -> ModulesResponse {
         ModulesResponse::from(self)
     }
@@ -683,6 +683,7 @@ mod module_generation_tests {
             .into_iter()
             .map(|(category, name)| ModulesResponse {
                 id: 0,
+                hash: None,
                 name: name.into(),
                 desc: String::new(),
                 category: category.into(),
@@ -730,6 +731,7 @@ mod generation_output_tests {
     async fn colmena_includes_both_deployment_modes() {
         let hosts = [("local", true), ("remote", false)].map(|(name, remote_deploy)| HostsResponse {
             id: 0,
+            hash: None,
             hostname: name.into(),
             remote_deploy,
             ip: String::new(),
@@ -741,7 +743,13 @@ mod generation_output_tests {
             imports: String::new(),
         });
         let mut tree = FsData::new("");
-        generate_hosts(&mut tree, Vec::from(hosts)).await.unwrap();
+        {
+            let templates = tempfile::tempdir().unwrap();
+            let mut app = crate::test_helper::tests_utils::test_state().await.xanterella.clone();
+            app.paths.template_dir = Some(templates.path().to_owned());
+            generate_hosts(&app, &mut tree, Vec::from(hosts)).await
+        }
+        .unwrap();
         let colmena = tree.search_tree("flake-modules/colmena-hosts.nix").unwrap();
         for host in ["local", "remote"] {
             assert_eq!(colmena.query_exact_mut(&[host, "deployment", "targetHost"]).len(), 1, "{host}");

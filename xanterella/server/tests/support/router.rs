@@ -56,7 +56,7 @@ async fn extracts_flake_into_sqlite_and_clears_all_resources() {
 async fn raw_files_round_trip_preserves_bytes_and_masks_binary_list_content() {
     let router = create_app(test_state().await);
     let payload = json!({"name":"icon","path":"images/icon.bin","readable":false,"content":[255,0,1]});
-    request(&router, Method::POST, "/raw", Some(payload.clone()), StatusCode::OK).await;
+    request(&router, Method::POST, "/raw/create", Some(payload.clone()), StatusCode::OK).await;
     let item = request(&router, Method::GET, "/raw/icon", None, StatusCode::OK).await;
     assert_eq!(item["content"], payload["content"]);
     assert_eq!(item["path"], payload["path"]);
@@ -74,7 +74,7 @@ async fn raw_files_round_trip_preserves_bytes_and_masks_binary_list_content() {
 async fn templates_round_trip_through_router_and_database() {
     let router = create_app(test_state().await);
     let payload = json!({"name":"packages","path":"flake-modules/packages.nix","config":[]});
-    request(&router, Method::POST, "/templates", Some(payload.clone()), StatusCode::OK).await;
+    request(&router, Method::POST, "/templates/create", Some(payload.clone()), StatusCode::OK).await;
     let list = request(&router, Method::GET, "/templates", None, StatusCode::OK).await;
     assert_eq!(list["len"], 1);
     assert_eq!(list["templates"][0]["path"], payload["path"]);
