@@ -215,7 +215,7 @@ pub async fn cli_parse() -> Result<(), ()> {
                 all,
                 EndpointType::Create,
             )
-            .await?;
+            .await.map_err(|err| eprintln!("{}", err))?;
         }
         Commands::Update {
             flake,
@@ -238,7 +238,7 @@ pub async fn cli_parse() -> Result<(), ()> {
                 all,
                 EndpointType::Update,
             )
-            .await?;
+            .await.map_err(|err| eprintln!("{}", err))?;
         }
         Commands::Clear {
             url,

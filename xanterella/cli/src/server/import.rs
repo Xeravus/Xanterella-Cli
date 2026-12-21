@@ -1,4 +1,4 @@
-use std::process;
+use std::error::Error;
 
 use prolyxena::engine::lexer::vfs::FsData;
 use reqwest::Client;
@@ -92,7 +92,7 @@ impl ApiSend for CreateRaw {
 pub(crate) async fn import(
     flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool,
     raw: &bool, all: &bool, endpoint: EndpointType,
-) -> Result<(), ()> {
+) -> Result<(), Box<dyn Error>> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let url = get_url(url, &config);
     let flake = get_flake(flake, &config);
@@ -126,17 +126,17 @@ pub(crate) async fn import(
     Ok(())
 }
 
-pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ()> {
+pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        process::exit(1);
+        return Err(e.into());
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let hosts = match extractor.await.extract_hosts().await {
         Ok(h) => h,
-        Err(err) => panic!("Fehler: Error while extracting the Hosts: {}", err),
+        Err(err) => return Err(format!("Fehler: Error while extracting the Hosts: {}", err).into()),
     };
     println!("Hosts OK");
     match send_to_api(hosts, url, endpoint).await {
@@ -146,22 +146,22 @@ pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType
         }
         Err(err) => {
             eprintln!("Fehler beim senden der Hosts: {:#?}", err);
-            Err(())
+            Err(err)
         }
     }
 }
 
-pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ()> {
+pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        process::exit(1);
+        return Err(e.into());
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let profiles = match extractor.await.extract_profiles().await {
         Ok(h) => h,
-        Err(err) => panic!("Fehler: Error while extracting the Profiles: {}", err),
+        Err(err) => return Err(format!("Fehler: Error while extracting the Profiles: {}", err).into()),
     };
     println!("Profiles OK");
     match send_to_api(profiles, url, endpoint).await {
@@ -171,22 +171,22 @@ pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointT
         }
         Err(err) => {
             eprintln!("Fehler beim senden der Profiles: {:#?}", err);
-            Err(())
+            Err(err)
         }
     }
 }
 
-pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ()> {
+pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        process::exit(1);
+        return Err(e.into());
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_modules().await {
         Ok(h) => h,
-        Err(err) => panic!("Fehler: Error while extracting the Modules: {}", err),
+        Err(err) => return Err(format!("Fehler: Error while extracting the Modules: {}", err).into()),
     };
     println!("Modules OK");
     match send_to_api(modules, url, endpoint).await {
@@ -196,22 +196,22 @@ pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointTy
         }
         Err(err) => {
             eprintln!("Fehler beim senden der Modules: {:#?}", err);
-            Err(())
+            Err(err)
         }
     }
 }
 
-pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ()> {
+pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        process::exit(1);
+        return Err(e.into());
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_templates().await {
         Ok(h) => h,
-        Err(err) => panic!("Fehler: Error while extracting the Templates: {}", err),
+        Err(err) => return Err(format!("Fehler: Error while extracting the Templates: {}", err).into()),
     };
     println!("Templates OK");
     match send_to_api(modules, url, endpoint).await {
@@ -221,18 +221,18 @@ pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &Endpoint
         }
         Err(err) => {
             eprintln!("Fehler beim senden der Templates: {:#?}", err);
-            Err(())
+            Err(err)
         }
     }
 }
 
-pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ()> {
+pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
     let mut prolyxena = FsData::new(flake);
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_raw().await {
         Ok(h) => h,
-        Err(err) => panic!("Fehler: Error while extracting the Raw Files: {}", err),
+        Err(err) => return Err(format!("Fehler: Error while extracting the Raw Files: {}", err).into()),
     };
     println!("Raw Files OK");
     match send_to_api(modules, url, endpoint).await {
@@ -242,14 +242,14 @@ pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) 
         }
         Err(err) => {
             eprintln!("Fehler beim senden der Raw Files: {:#?}", err);
-            Err(())
+            Err(err)
         }
     }
 }
 
 async fn send_to_api<I: ApiSend>(
     data: Vec<I>, url: &str, endpoint: &EndpointType,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), Box<dyn Error>> {
     if data.is_empty() {
         return Ok(());
     }
