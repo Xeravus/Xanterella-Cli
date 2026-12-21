@@ -11,7 +11,3 @@ pub(crate) fn get_url(url: Option<&str>, config: &AppConfig) -> String {
 pub(crate) fn get_flake(flake: Option<&str>, config: &AppConfig) -> String {
     flake.unwrap_or(&config.import_directory).to_owned()
 }
-
-pub(crate) fn return_err(err: reqwest::Error) {
-    eprintln!("Error while sending Request: {}", err);
-}

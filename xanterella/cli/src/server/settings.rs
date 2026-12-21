@@ -1,14 +1,24 @@
 use reqwest::Client;
+use thiserror::Error;
 use xanterella_core::{
     Xanterella,
     config::{AppSettingsChange, AppSettingsGet, NixChecking, SettingKey, SettingValue},
     xanterella::{Device, RealCommandRunner},
 };
 
-use crate::{get_url, return_err};
+use crate::get_url;
+
+#[derive(Debug, Error)]
+pub enum SettingsError {
+    #[error("Request-Fehler: Request fehlgeschlagen: {source}")]
+    Request {
+        #[source]
+        source: reqwest::Error,
+    },
+}
 
 #[allow(clippy::result_unit_err)]
-pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), ()> {
+pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), SettingsError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let base_url = format!("http://{}/settings", get_url(url, &config));
@@ -19,11 +29,19 @@ pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), (
         })
         .send()
         .await
-        .map_err(return_err)?
+        .map_err(|source| SettingsError::Request {
+            source,
+        })?
         .error_for_status()
-        .map_err(return_err)?;
-    let response = response.error_for_status().map_err(return_err)?;
-    let value = response.json::<SettingValue>().await.map_err(return_err)?;
+        .map_err(|source| SettingsError::Request {
+            source,
+        })?;
+    let response = response.error_for_status().map_err(|source| SettingsError::Request {
+        source,
+    })?;
+    let value = response.json::<SettingValue>().await.map_err(|source| SettingsError::Request {
+        source,
+    })?;
 
     match value {
         SettingValue::FlakeCheck(NixChecking::True) => println!("Flake-Check active"),
@@ -35,7 +53,7 @@ pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), (
 }
 
 #[allow(clippy::result_unit_err)]
-pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<(), ()> {
+pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<(), SettingsError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let base_url = format!("http://{}/settings", get_url(url, &config));
@@ -46,9 +64,13 @@ pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<
         })
         .send()
         .await
-        .map_err(return_err)?
+        .map_err(|source| SettingsError::Request {
+            source,
+        })?
         .error_for_status()
-        .map_err(return_err)?;
+        .map_err(|source| SettingsError::Request {
+            source,
+        })?;
 
     println!("Setting Changed");
 

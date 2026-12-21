@@ -6,6 +6,9 @@ use xanterella_cli::commands::cli_parse;
 async fn main() -> ExitCode {
     match cli_parse().await {
         Ok(()) => ExitCode::SUCCESS,
-        Err(()) => ExitCode::FAILURE,
+        Err(err) => {
+            eprintln!("{}", err);
+            ExitCode::FAILURE
+        }
     }
 }

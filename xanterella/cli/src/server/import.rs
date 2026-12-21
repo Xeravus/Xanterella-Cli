@@ -1,8 +1,7 @@
-use std::error::Error;
-
 use prolyxena::engine::lexer::vfs::FsData;
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use serde::Serialize;
+use thiserror::Error;
 use xanterella_core::{
     Xanterella,
     hashing::{ImportOutcome, content_hash},
@@ -11,6 +10,29 @@ use xanterella_core::{
 };
 
 use crate::{get_flake, get_url};
+
+#[derive(Debug, Error)]
+pub enum ImportError {
+    #[error("Konnte kein Hash aus den Daten erstellen: {0}")]
+    Serialize(#[from] serde_json::Error),
+
+    #[error("Request-Fehler: {endpunkt} für '{name}' fehlgeschlagen: {source}")]
+    Request {
+        endpunkt: String,
+        name: String,
+        #[source]
+        source: reqwest::Error,
+    },
+
+    #[error("Abgelehnt: {endpunkt} für '{name}': {status} - {body}")]
+    Rejected { endpunkt: String, name: String, status: StatusCode, body: String },
+
+    #[error("Prolyxena konnte Dateien nicht vollständig verarbeiten: {e}")]
+    Prolyxena { e: String },
+
+    #[error("Konnte die Daten nicht richtig für den Import vorbereiten: {e}")]
+    Nixtractor { e: String },
+}
 
 pub(crate) enum EndpointType {
     Create,
@@ -92,7 +114,7 @@ impl ApiSend for CreateRaw {
 pub(crate) async fn import(
     flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool,
     raw: &bool, all: &bool, endpoint: EndpointType,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<(), ImportError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let url = get_url(url, &config);
     let flake = get_flake(flake, &config);
@@ -126,17 +148,23 @@ pub(crate) async fn import(
     Ok(())
 }
 
-pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
+pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        return Err(e.into());
+        return Err(ImportError::Prolyxena {
+            e: e.to_string(),
+        });
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let hosts = match extractor.await.extract_hosts().await {
         Ok(h) => h,
-        Err(err) => return Err(format!("Fehler: Error while extracting the Hosts: {}", err).into()),
+        Err(e) => {
+            return Err(ImportError::Nixtractor {
+                e: e.to_string(),
+            });
+        }
     };
     println!("Hosts OK");
     match send_to_api(hosts, url, endpoint).await {
@@ -151,17 +179,23 @@ pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType
     }
 }
 
-pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
+pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        return Err(e.into());
+        return Err(ImportError::Prolyxena {
+            e: e.to_string(),
+        });
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let profiles = match extractor.await.extract_profiles().await {
         Ok(h) => h,
-        Err(err) => return Err(format!("Fehler: Error while extracting the Profiles: {}", err).into()),
+        Err(e) => {
+            return Err(ImportError::Nixtractor {
+                e: e.to_string(),
+            });
+        }
     };
     println!("Profiles OK");
     match send_to_api(profiles, url, endpoint).await {
@@ -176,17 +210,23 @@ pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointT
     }
 }
 
-pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
+pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        return Err(e.into());
+        return Err(ImportError::Prolyxena {
+            e: e.to_string(),
+        });
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_modules().await {
         Ok(h) => h,
-        Err(err) => return Err(format!("Fehler: Error while extracting the Modules: {}", err).into()),
+        Err(e) => {
+            return Err(ImportError::Nixtractor {
+                e: e.to_string(),
+            });
+        }
     };
     println!("Modules OK");
     match send_to_api(modules, url, endpoint).await {
@@ -201,17 +241,23 @@ pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointTy
     }
 }
 
-pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
+pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
         eprintln!("Fehler: {}", e);
-        return Err(e.into());
+        return Err(ImportError::Prolyxena {
+            e: e.to_string(),
+        });
     }
 
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_templates().await {
         Ok(h) => h,
-        Err(err) => return Err(format!("Fehler: Error while extracting the Templates: {}", err).into()),
+        Err(e) => {
+            return Err(ImportError::Nixtractor {
+                e: e.to_string(),
+            });
+        }
     };
     println!("Templates OK");
     match send_to_api(modules, url, endpoint).await {
@@ -226,16 +272,20 @@ pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &Endpoint
     }
 }
 
-pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), Box<dyn Error>> {
+pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
 
     let extractor = Nixtractor::new(&mut prolyxena);
-    let modules = match extractor.await.extract_raw().await {
-        Ok(h) => h,
-        Err(err) => return Err(format!("Fehler: Error while extracting the Raw Files: {}", err).into()),
+    let raw = match extractor.await.extract_raw().await {
+        Ok(r) => r,
+        Err(e) => {
+            return Err(ImportError::Nixtractor {
+                e: e.to_string(),
+            });
+        }
     };
     println!("Raw Files OK");
-    match send_to_api(modules, url, endpoint).await {
+    match send_to_api(raw, url, endpoint).await {
         Ok(_) => {
             println!("Raw Files Sent");
             Ok(())
@@ -247,9 +297,7 @@ pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) 
     }
 }
 
-async fn send_to_api<I: ApiSend>(
-    data: Vec<I>, url: &str, endpoint: &EndpointType,
-) -> Result<(), Box<dyn Error>> {
+async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     if data.is_empty() {
         return Ok(());
     }
@@ -259,12 +307,25 @@ async fn send_to_api<I: ApiSend>(
             let client = Client::new();
             let full_url = format!("http://{}{}", url, I::endpoint(endpoint));
             for i in data {
-                let response = client.post(&full_url).json(&i).send().await?;
+                let response = client.post(&full_url).json(&i).send().await.map_err(|source| ImportError::Request {
+                    endpunkt: full_url.clone(),
+                    name: i.name().to_string(),
+                    source,
+                })?;
 
                 let status = response.status();
                 if !status.is_success() {
-                    let body = response.text().await?;
-                    return Err(format!("POST {} für '{}': {} - {}", full_url, i.name(), status, body).into());
+                    let body = response.text().await.map_err(|source| ImportError::Request {
+                        endpunkt: full_url.clone(),
+                        name: i.name().to_string(),
+                        source,
+                    })?;
+                    return Err(ImportError::Rejected {
+                        endpunkt: full_url,
+                        name: i.name().to_string(),
+                        status,
+                        body,
+                    });
                 }
             }
         }
@@ -276,17 +337,35 @@ async fn send_to_api<I: ApiSend>(
             for i in data {
                 let check = CompareHash {
                     name: i.name().to_owned(),
-                    hash: content_hash(&serde_json::to_vec(&i)?),
+                    hash: content_hash(&serde_json::to_vec(&i).map_err(ImportError::Serialize)?),
                 };
-                let response = client.post(&hash_url).json(&check).send().await?;
+                let response =
+                    client.post(&hash_url).json(&check).send().await.map_err(|source| ImportError::Request {
+                        endpunkt: hash_url.clone(),
+                        name: i.name().to_string(),
+                        source,
+                    })?;
                 let status = response.status();
 
                 if !status.is_success() {
-                    let body = response.text().await?;
-                    return Err(format!("POST {} für '{}': {} - {}", hash_url, i.name(), status, body).into());
+                    let body = response.text().await.map_err(|source| ImportError::Request {
+                        endpunkt: hash_url.clone(),
+                        name: i.name().to_string(),
+                        source,
+                    })?;
+                    return Err(ImportError::Rejected {
+                        endpunkt: hash_url.clone(),
+                        name: i.name().to_string(),
+                        status,
+                        body,
+                    });
                 }
 
-                match response.json::<ImportOutcome>().await? {
+                match response.json::<ImportOutcome>().await.map_err(|source| ImportError::Request {
+                    endpunkt: hash_url.clone(),
+                    name: i.name().to_string(),
+                    source,
+                })? {
                     ImportOutcome::Created => to_send_data.push(i),
                     ImportOutcome::Updated => to_send_data.push(i),
                     ImportOutcome::Unchanged => {}
@@ -294,12 +373,25 @@ async fn send_to_api<I: ApiSend>(
             }
 
             for i in to_send_data {
-                let response = client.post(&full_url).json(&i).send().await?;
+                let response = client.post(&full_url).json(&i).send().await.map_err(|source| ImportError::Request {
+                    endpunkt: hash_url.clone(),
+                    name: i.name().to_string(),
+                    source,
+                })?;
                 let status = response.status();
 
                 if !status.is_success() {
-                    let body = response.text().await?;
-                    return Err(format!("POST {} für '{}': {} - {}", hash_url, i.name(), status, body).into());
+                    let body = response.text().await.map_err(|source| ImportError::Request {
+                        endpunkt: hash_url.clone(),
+                        name: i.name().to_string(),
+                        source,
+                    })?;
+                    return Err(ImportError::Rejected {
+                        endpunkt: hash_url.clone(),
+                        name: i.name().to_string(),
+                        status,
+                        body,
+                    });
                 }
             }
         }

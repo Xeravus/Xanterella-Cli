@@ -12,7 +12,7 @@ use xanterella_core::{
     xanterella::{Device, RealCommandRunner},
 };
 
-use crate::{commands::DisplayOption, get_url, return_err};
+use crate::{commands::DisplayOption, get_url, server::info::InfoError};
 
 #[derive(Deserialize, Serialize)]
 pub struct GenerationsList {
@@ -20,19 +20,25 @@ pub struct GenerationsList {
 }
 
 #[allow(clippy::result_unit_err)]
-pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), ()> {
+pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
     let response = client
         .get(format!("http://{}/generations/list", get_url(url, &config)))
         .send()
         .await
-        .map_err(return_err)?
+        .map_err(|source| InfoError::Request {
+            source,
+        })?
         .error_for_status()
-        .map_err(return_err)?;
+        .map_err(|source| InfoError::Request {
+            source,
+        })?;
     if response.status().is_success() {
         eprintln!("Generation extracted");
-        let list = response.json::<GenerationsList>().await.map_err(return_err)?;
+        let list = response.json::<GenerationsList>().await.map_err(|source| InfoError::Request {
+            source,
+        })?;
 
         if list.generations.is_empty() {
             eprintln!("Keine Einträge");
@@ -89,22 +95,17 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
                 println!("{}", table);
             }
             DisplayOption::Json => {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&list)
-                        .map_err(|err| eprintln!("Could not serialize JSON: {}", err))?
-                );
+                println!("{}", serde_json::to_string_pretty(&list).map_err(InfoError::SerializeJSON)?);
             }
             DisplayOption::Toml => {
-                println!(
-                    "{}",
-                    toml::to_string_pretty(&list).map_err(|err| eprintln!("Could not serialize TOML: {}", err))?
-                );
+                println!("{}", toml::to_string_pretty(&list).map_err(InfoError::SerializeTOML)?);
             }
         }
         Ok(())
     } else {
         eprintln!("Request-Fehler: Konnte Generations nicht extrahieren: {}", response.status());
-        Err(())
+        Err(InfoError::Extraction {
+            status: response.status(),
+        })
     }
 }

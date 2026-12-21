@@ -1,20 +1,38 @@
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum, value_parser};
 use clap_complete::Shell;
-use xanterella_core::config::{
-    NixChecking::{False, PauseFor, True},
-    SettingKey, SettingValue,
+use thiserror::Error;
+use xanterella_core::{
+    config::{
+        NixChecking::{False, PauseFor, True},
+        SettingKey, SettingValue,
+    },
+    prolyxena::ExtractError,
 };
 
 use crate::{
     execute::*,
     generation::show_generations,
     server::{
-        import::{EndpointType, import},
-        info::{show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
-        requests::{request_check, request_clear, request_deployment, request_generate, request_wipe},
-        settings::{change_setting, get_setting},
+        import::{EndpointType, ImportError, import},
+        info::{InfoError, show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
+        requests::{RequestError, request_check, request_clear, request_deployment, request_generate, request_wipe},
+        settings::{SettingsError, change_setting, get_setting},
     },
 };
+
+#[derive(Debug, Error)]
+pub enum CliError {
+    #[error("Import Fehlgeschlagen: {0}")]
+    Import(#[from] ImportError),
+    #[error("Extraktion Fehlgeschlagen: {0}")]
+    Extraction(#[from] ExtractError),
+    #[error("Request Fehlgeschlagen: {0}")]
+    Request(#[from] RequestError),
+    #[error("Info fetching Fehlgeschlagen: {0}")]
+    Info(#[from] InfoError),
+    #[error("Settings: {0}")]
+    Settings(#[from] SettingsError),
+}
 
 #[derive(Parser)]
 #[command(name = "Xanterella")]
@@ -186,13 +204,13 @@ pub enum CommandsSettingsActionsChangeFlakeCheck {
     },
 }
 #[allow(clippy::result_unit_err)]
-pub async fn cli_parse() -> Result<(), ()> {
+pub async fn cli_parse() -> Result<(), CliError> {
     let cli = Cli::parse();
     match &cli.command {
         Commands::Extract {
             flake,
         } => {
-            execute_extract(flake.as_deref()).await;
+            execute_extract(flake.as_deref()).await?;
         }
         Commands::Add {
             flake,
@@ -215,7 +233,7 @@ pub async fn cli_parse() -> Result<(), ()> {
                 all,
                 EndpointType::Create,
             )
-            .await.map_err(|err| eprintln!("{}", err))?;
+            .await?;
         }
         Commands::Update {
             flake,
@@ -238,7 +256,7 @@ pub async fn cli_parse() -> Result<(), ()> {
                 all,
                 EndpointType::Update,
             )
-            .await.map_err(|err| eprintln!("{}", err))?;
+            .await?;
         }
         Commands::Clear {
             url,
