@@ -1,4 +1,10 @@
 use std::{convert::Infallible, fs::remove_dir_all, sync::Arc};
+use crate::creation::packages::delete_package;
+use crate::creation::packages::check_package;
+use crate::creation::packages::create_package;
+use crate::creation::packages::list_packages;
+use crate::creation::packages::compare_package_hash;
+use crate::creation::packages::update_package;
 
 use axum::{
     Json, Router,
@@ -77,6 +83,11 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/raw/update", post(update_raw))
         .route("/raw/hash", post(compare_raw_hash))
         .route("/raw/:name", get(check_raw).delete(delete_raw))
+        .route("/packages", get(list_packages))
+        .route("/packages/create", post(create_package))
+        .route("/packages/update", post(update_package))
+        .route("/packages/hash", post(compare_package_hash))
+        .route("/packages/:name", get(check_package).delete(delete_package))
         .route("/generations", get(create_generation).post(update_generation))
         .route("/generations/:id", get(check_generation))
         .route("/generations/list", get(list_generations))
@@ -172,6 +183,10 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
         eprintln!("Extractions-Fehler: Templates: \n{}", err);
         ApiError::InternalError
     })?;
+    let packages = extractor.extract_packages().await.map_err(|err| {
+        eprintln!("Extractions-Fehler: Packages: \n{}", err);
+        ApiError::InternalError
+    })?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -207,6 +222,12 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
         }
     }
 
+    for p in &packages {
+        if let Err(e) = state.db.add_package(p).await {
+            eprintln!("Sync-Fehler: Package '{}': {}", p.name, e);
+        }
+    }
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: "Synchronisation of Files".to_string(),
@@ -214,7 +235,7 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
 
     Ok(Json(json!({
         "status": "success",
-        "message": format!("Synchronisiert: {} Hosts, {} Profiles, {} Modules, {} Templates", hosts.len(), profiles.len(), modules.len(), templates.len())
+        "message": format!("Synchronisiert: {} Hosts, {} Profiles, {} Modules, {} Templates, {} Packages", hosts.len(), profiles.len(), modules.len(), templates.len(), packages.len())
     })))
 }
 

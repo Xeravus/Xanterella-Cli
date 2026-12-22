@@ -1,4 +1,5 @@
 use sqlx::types::Json;
+use serde_json::Value;
 
 use crate::{
     database::db::{DBHost, Database, compare_hash},
@@ -120,11 +121,11 @@ impl Database {
                 ip,
                 system,
                 remote_deploy,
-                profiles as 'profiles: Json<Vec<serde_json::Value>>',
-                hardware as 'hardware: Json<Vec<serde_json::Value>>',
-                options as 'options: Json<Vec<serde_json::Value>>',
-                config as 'config: Json<Vec<serde_json::Value>>',
-                imports as 'imports: Json<Vec<serde_json::Value>>',
+                profiles as 'profiles: Json<Vec<Value>>',
+                hardware as 'hardware: Json<Vec<Value>>',
+                options as 'options: Json<Vec<Value>>',
+                config as 'config: Json<Vec<Value>>',
+                imports as 'imports: Json<Vec<Value>>',
                 hash
             FROM hosts
             WHERE hostname = ?
@@ -146,11 +147,11 @@ impl Database {
                 ip,
                 system,
                 remote_deploy,
-                profiles as 'profiles: Json<Vec<serde_json::Value>>',
-                hardware as 'hardware: Json<Vec<serde_json::Value>>',
-                options as 'options: Json<Vec<serde_json::Value>>',
-                config as 'config: Json<Vec<serde_json::Value>>',
-                imports as 'imports: Json<Vec<serde_json::Value>>',
+                profiles as 'profiles: Json<Vec<Value>>',
+                hardware as 'hardware: Json<Vec<Value>>',
+                options as 'options: Json<Vec<Value>>',
+                config as 'config: Json<Vec<Value>>',
+                imports as 'imports: Json<Vec<Value>>',
                 hash
             FROM hosts
             "#
@@ -160,7 +161,7 @@ impl Database {
         Ok(hosts)
     }
 
-    pub async fn host_add_profile(&self, hostname: &str, profile: serde_json::Value) -> Result<(), sqlx::Error> {
+    pub async fn host_add_profile(&self, hostname: &str, profile: Value) -> Result<(), sqlx::Error> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
             None => return Err(sqlx::Error::RowNotFound),
@@ -170,7 +171,7 @@ impl Database {
         Ok(())
     }
 
-    pub async fn host_remove_profile(&self, hostname: &str, profile: serde_json::Value) -> Result<(), sqlx::Error> {
+    pub async fn host_remove_profile(&self, hostname: &str, profile: Value) -> Result<(), sqlx::Error> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
             None => return Err(sqlx::Error::RowNotFound),
@@ -182,7 +183,7 @@ impl Database {
         Ok(())
     }
 
-    pub async fn host_add_option(&self, hostname: &str, option: serde_json::Value) -> Result<(), sqlx::Error> {
+    pub async fn host_add_option(&self, hostname: &str, option: Value) -> Result<(), sqlx::Error> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
             None => return Err(sqlx::Error::RowNotFound),
@@ -192,7 +193,7 @@ impl Database {
         Ok(())
     }
 
-    pub async fn host_remove_option(&self, hostname: &str, option: serde_json::Value) -> Result<(), sqlx::Error> {
+    pub async fn host_remove_option(&self, hostname: &str, option: Value) -> Result<(), sqlx::Error> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
             None => return Err(sqlx::Error::RowNotFound),

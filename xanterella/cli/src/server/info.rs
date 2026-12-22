@@ -95,7 +95,18 @@ struct ApiInfoRaw {
     pub readable: bool,
 }
 
-#[allow(clippy::result_unit_err)]
+#[derive(Deserialize, Serialize)]
+struct PackageList {
+    packages: Vec<ApiInfoPackage>,
+}
+
+#[derive(Deserialize, Serialize, Clone)]
+struct ApiInfoPackage {
+    pub name: String,
+    pub url: String,
+    pub flake: bool,
+}
+
 pub(crate) async fn show_hosts(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
@@ -170,7 +181,6 @@ pub(crate) async fn show_hosts(url: Option<&str>, display: &DisplayOption) -> Re
     Ok(())
 }
 
-#[allow(clippy::result_unit_err)]
 pub(crate) async fn show_profiles(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
@@ -226,7 +236,6 @@ pub(crate) async fn show_profiles(url: Option<&str>, display: &DisplayOption) ->
     Ok(())
 }
 
-#[allow(clippy::result_unit_err)]
 pub(crate) async fn show_modules(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
@@ -283,7 +292,6 @@ pub(crate) async fn show_modules(url: Option<&str>, display: &DisplayOption) -> 
     Ok(())
 }
 
-#[allow(clippy::result_unit_err)]
 pub(crate) async fn show_templates(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
@@ -340,7 +348,6 @@ pub(crate) async fn show_templates(url: Option<&str>, display: &DisplayOption) -
     Ok(())
 }
 
-#[allow(clippy::result_unit_err)]
 pub(crate) async fn show_raw_files(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let client = Client::new();
@@ -394,6 +401,76 @@ pub(crate) async fn show_raw_files(url: Option<&str>, display: &DisplayOption) -
             table.modify(Rows::first(), Color::BOLD);
             for (num, raw) in list.raws.into_iter().enumerate() {
                 if raw.readable {
+                    table.modify((num + 1, 2), Color::FG_GREEN);
+                } else {
+                    table.modify((num + 1, 2), Color::FG_RED);
+                }
+            }
+            println!("{}", table);
+        }
+        DisplayOption::Json => {
+            println!("{}", serde_json::to_string_pretty(&list).map_err(InfoError::SerializeJSON)?);
+        }
+        DisplayOption::Toml => {
+            println!("{}", toml::to_string_pretty(&list).map_err(InfoError::SerializeTOML)?);
+        }
+    }
+    Ok(())
+}
+
+pub(crate) async fn show_packages(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
+    let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
+    let client = Client::new();
+    let response = client.get(format!("http://{}/packages", get_url(url, &config))).send().await.map_err(|source| {
+        InfoError::Request {
+            source,
+        }
+    })?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(InfoError::HTTP {
+            status,
+        });
+    }
+    let list = response.json::<PackageList>().await.map_err(|source| InfoError::Decode {
+        source,
+    })?;
+    eprintln!("Packages extracted");
+
+    if list.packages.is_empty() && matches!(display, DisplayOption::Simple | DisplayOption::Default) {
+        eprintln!("Keine Einträge");
+        return Ok(());
+    }
+
+    match display {
+        DisplayOption::Simple => {
+            let mut table = Table::new();
+            table.load_style(NOTHING).set_header(["NAME", "URL", "FLAKE"]);
+            for package in list.packages {
+                table.add_row([
+                    Cell::new(package.name),
+                    Cell::new(package.url),
+                    Cell::new(package.flake.to_string()),
+                ]);
+            }
+            println!("{}", table);
+        }
+        DisplayOption::Default => {
+            let mut builder = Builder::default();
+            builder.push_record(["NAME", "URL", "FLAKE"]);
+
+            for package in list.packages.clone() {
+                builder.push_record([
+                    package.name,
+                    package.url,
+                    package.flake.to_string(),
+                ]);
+            }
+            let mut table = builder.build();
+            table.with(Style::rounded());
+            table.modify(Rows::first(), Color::BOLD);
+            for (num, package) in list.packages.into_iter().enumerate() {
+                if package.flake {
                     table.modify((num + 1, 2), Color::FG_GREEN);
                 } else {
                     table.modify((num + 1, 2), Color::FG_RED);

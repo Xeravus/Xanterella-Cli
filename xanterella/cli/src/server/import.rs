@@ -8,6 +8,7 @@ use xanterella_core::{
     prolyxena::{CompareHash, CreateHost, CreateModul, CreateProfile, CreateRaw, CreateTemplate, Nixtractor},
     xanterella::{Device, RealCommandRunner},
 };
+use xanterella_core::prolyxena::CreatePackage;
 
 use crate::{get_flake, get_url};
 
@@ -110,20 +111,34 @@ impl ApiSend for CreateRaw {
     }
 }
 
+impl ApiSend for CreatePackage {
+    const ENDPOINT: &'static str = "/packages";
+    fn endpoint(endpoint: &EndpointType) -> String {
+        match endpoint {
+            EndpointType::Create => format!("{}/create", Self::ENDPOINT),
+            EndpointType::Update => format!("{}/update", Self::ENDPOINT),
+        }
+    }
+    fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn import(
     flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool,
-    raw: &bool, all: &bool, endpoint: EndpointType,
+    raw: &bool, packages: &bool, all: &bool, endpoint: EndpointType,
 ) -> Result<(), ImportError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let url = get_url(url, &config);
     let flake = get_flake(flake, &config);
-    if !*hosts && !*profiles && !*modules && !*templates && !*raw && !*all {
+    if !*hosts && !*profiles && !*modules && !*templates && !*raw && !*packages && !*all {
         import_hosts(&flake, &url, &endpoint).await?;
         import_profiles(&flake, &url, &endpoint).await?;
         import_modules(&flake, &url, &endpoint).await?;
         import_templates(&flake, &url, &endpoint).await?;
         import_raw(&flake, &url, &endpoint).await?;
+        import_packages(&flake, &url, &endpoint).await?;
     } else {
         if *hosts || *all {
             import_hosts(&flake, &url, &endpoint).await?;
@@ -143,6 +158,10 @@ pub(crate) async fn import(
 
         if *raw || *all {
             import_raw(&flake, &url, &endpoint).await?;
+        }
+        
+        if *packages || *all {
+            import_packages(&flake, &url, &endpoint).await?;
         }
     }
     Ok(())
@@ -292,6 +311,38 @@ pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) 
         }
         Err(err) => {
             eprintln!("Fehler beim senden der Raw Files: {:#?}", err);
+            Err(err)
+        }
+    }
+}
+
+pub(crate) async fn import_packages(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
+    let mut prolyxena = FsData::new(flake);
+    prolyxena.set_expand(true);
+    if let Err(e) = prolyxena.load() {
+        eprintln!("Fehler: {}", e);
+        return Err(ImportError::Prolyxena {
+            e: e.to_string(),
+        });
+    }
+
+    let extractor = Nixtractor::new(&mut prolyxena);
+    let packages = match extractor.await.extract_packages().await {
+        Ok(p) => p,
+        Err(e) => {
+            return Err(ImportError::Nixtractor {
+                e: e.to_string(),
+            });
+        }
+    };
+    println!("Packages OK");
+    match send_to_api(packages, url, endpoint).await {
+        Ok(_) => {
+            println!("Packages Sent");
+            Ok(())
+        }
+        Err(err) => {
+            eprintln!("Fehler beim senden der Packages: {:#?}", err);
             Err(err)
         }
     }

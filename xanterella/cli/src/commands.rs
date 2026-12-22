@@ -8,6 +8,7 @@ use xanterella_core::{
     },
     prolyxena::ExtractError,
 };
+use crate::server::info::show_packages;
 
 use crate::{
     execute::*,
@@ -60,6 +61,8 @@ pub enum Commands {
         templates: bool,
         #[arg(short, long)]
         raw: bool,
+        #[arg(short = 'P', long)]
+        packages: bool,
         #[arg(short, long)]
         all: bool,
 
@@ -81,6 +84,8 @@ pub enum Commands {
         templates: bool,
         #[arg(short, long)]
         raw: bool,
+        #[arg(short = 'P', long)]
+        packages: bool,
         #[arg(short, long)]
         all: bool,
 
@@ -166,6 +171,7 @@ pub enum CommandInfoActions {
     Modules,
     Templates,
     RawFiles,
+    Packages,
 }
 
 #[derive(Subcommand)]
@@ -220,6 +226,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
             modules,
             templates,
             raw,
+            packages,
             all,
         } => {
             import(
@@ -230,6 +237,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
                 modules,
                 templates,
                 raw,
+                packages,
                 all,
                 EndpointType::Create,
             )
@@ -243,6 +251,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
             modules,
             templates,
             raw,
+            packages,
             all,
         } => {
             import(
@@ -253,6 +262,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
                 modules,
                 templates,
                 raw,
+                packages,
                 all,
                 EndpointType::Update,
             )
@@ -313,6 +323,9 @@ pub async fn cli_parse() -> Result<(), CliError> {
             }
             CommandInfoActions::RawFiles => {
                 show_raw_files(url.as_deref(), display).await?;
+            }
+            CommandInfoActions::Packages => {
+                show_packages(url.as_deref(), display).await?;
             }
         },
         Commands::Settings {

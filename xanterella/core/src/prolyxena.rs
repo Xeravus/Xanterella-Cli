@@ -1,4 +1,5 @@
 use std::{collections::hash_map::DefaultHasher, fmt::Write, fs, path::PathBuf, str::from_utf8};
+use crate::database::db::DBPackage;
 
 use prolyxena::engine::{
     core::NixValue,
@@ -147,6 +148,25 @@ impl From<DBRaw> for CreateRaw {
             path: db_raw.path,
             content: db_raw.content,
             readable: db_raw.readable,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CreatePackage {
+    pub name: String,
+    pub url: String,
+    pub flake: bool,
+    pub follows: Vec<Value>,
+}
+
+impl From<DBPackage> for CreatePackage {
+    fn from(db_package: DBPackage) -> Self {
+        Self {
+            name: db_package.name,
+            url: db_package.url,
+            flake: db_package.flake,
+            follows: db_package.follows.0,
         }
     }
 }
@@ -699,6 +719,51 @@ impl<'a> Nixtractor<'a> {
             }
         }
         Ok(raw)
+    }
+
+    pub async fn extract_packages(&mut self) -> Result<Vec<CreatePackage>, ExtractError> {
+        let mut inputs: Vec<CreatePackage> = Vec::new();
+
+        let flake_path = self.prolyxena.fsnodes.search_file("flake.nix").map_err(|e| ExtractError::ProlyxenaSearch { e })?;
+        check_single(&flake_path)?;
+        let flake = self.prolyxena.search_tree(&flake_path[0]).map_err(|e| ExtractError::ProlyxenaSearch { e })?;
+        let flake = flake.query_exact_mut(&["inputs"]);
+        check_single(&flake)?;
+
+        let Some(NixValue::AttrSet(map)) = flake.first() else {
+            return Err(ExtractError::ExtractElement { element: String::from("inputs from flake") });
+        };
+
+        for (name, content) in map {
+            let mut follows = Vec::new();
+            let NixValue::AttrSet(fields) = content else {
+                return Err(ExtractError::ExtractElement { element: format!("inputs.{name} (Attributset erwartet)") });
+            };
+
+            let Some(NixValue::Str(url)) = fields.get("url") else {
+                return Err(ExtractError::ExtractElement { element: format!("inputs.{name}.url (String erwartet)") });
+            };
+
+            let has_flake = match fields.get("flake") {
+                None => true,
+                Some(NixValue::Bool(value)) => *value,
+                Some(_) => {
+                    return Err(ExtractError::ExtractElement { element: format!("inputs.{name}.flake (Bool erwartet)") });
+                }
+            };
+
+            if let Some(map) = fields.get("inputs") {
+                follows.push(serde_json::json!(map));
+            }
+
+            inputs.push(CreatePackage {
+                name: name.to_string(),
+                url: url.to_string(),
+                flake: has_flake,
+                follows,
+            });
+        }
+        Ok(inputs)
     }
 
     fn is_hidden(entry: &DirEntry) -> bool {

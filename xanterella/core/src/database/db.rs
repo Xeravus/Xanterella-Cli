@@ -100,6 +100,16 @@ pub struct DBRaw {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
+pub struct DBPackage {
+    pub id: i64,
+    pub name: String,
+    pub url: String,
+    pub flake: bool,
+    pub hash: Option<String>,
+    pub follows: Json<Vec<Value>>,
+}
+
+#[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
 pub struct DBGeneration {
     pub id: i64,
     pub date: i64,
@@ -135,6 +145,12 @@ impl ImportHash for DBTemplate {
 }
 
 impl ImportHash for DBRaw {
+    fn stored_hash(&self) -> Option<&str> {
+        self.hash.as_deref()
+    }
+}
+
+impl ImportHash for DBPackage {
     fn stored_hash(&self) -> Option<&str> {
         self.hash.as_deref()
     }
@@ -176,6 +192,9 @@ impl Database {
         }
         if let Ok(raw) = sqlx::query!("DELETE FROM raw").execute(&self.pool).await {
             result.insert("Raw".to_string(), raw.rows_affected());
+        }
+        if let Ok(package) = sqlx::query!("DELETE FROM packages").execute(&self.pool).await {
+            result.insert("Packages".to_string(), package.rows_affected());
         }
         Ok(result)
     }

@@ -7,6 +7,9 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
+use crate::creation::packages::PackagesResponse;
+use xanterella_core::database::db::DBPackage;
+use prolyxena::engine::generator::generate::IntoNixValue;
 
 use axum::{Json, extract::State, http::StatusCode};
 use prolyxena::engine::{formater::write::Write as WalkTree, generator::generate::Modify, lexer::vfs::FsData};
@@ -86,6 +89,22 @@ impl FormatTemplates for DBTemplate {
 
 impl FormatTemplates for TemplatesResponse {
     fn into_format(self) -> TemplatesResponse {
+        self
+    }
+}
+
+pub trait FormatPackages {
+    fn into_format(self) -> PackagesResponse;
+}
+
+impl FormatPackages for DBPackage {
+    fn into_format(self) -> PackagesResponse {
+        PackagesResponse::from(self)
+    }
+}
+
+impl FormatPackages for PackagesResponse {
+    fn into_format(self) -> PackagesResponse {
         self
     }
 }
