@@ -9,6 +9,7 @@ pub mod prolyxena;
 pub mod result;
 pub mod template;
 pub mod xanterella;
+pub mod generate;
 
 pub use get::{Paths, User};
 pub use install::install::XanterellaInstall;

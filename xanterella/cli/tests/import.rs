@@ -12,13 +12,14 @@ async fn imports_each_resource_from_a_real_flake() {
     let dir = support::TestDir::new();
     flake::write_flake(dir.path());
     let path = dir.path().to_str().unwrap();
-    execute_extract(Some(path)).await;
+    execute_extract(Some(path)).await.unwrap();
     let mut server = Server::new_async().await;
     let mut expected = Vec::new();
     for (endpoint, fields) in [
         ("/hosts/create", json!({"hostname":"worker","remote_deploy":true})),
         ("/profiles/create", json!({"name":"worker","dir":"apps"})),
         ("/modules/create", json!({"name":"editor","category":"tools"})),
+        ("/packages/create", json!({"name":"nixpkgs","url":"github:NixOS/nixpkgs","flake":true})),
         ("/templates/create", json!({"path":"flake.nix"})),
         ("/templates/create", json!({"path":"flake-modules/packages.nix"})),
         ("/raw/create", json!({"name":"icon.bin","path":"icon.bin","content":[255,0,1],"readable":false})),

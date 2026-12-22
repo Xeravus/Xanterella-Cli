@@ -41,13 +41,14 @@ async fn extracts_flake_into_sqlite_and_clears_all_resources() {
         ("/hosts/worker", "system", "x86_64-linux"),
         ("/profiles/worker", "dir", "apps"),
         ("/modules/editor", "category", "tools"),
+        ("/packages/nixpkgs", "url", "github:NixOS/nixpkgs"),
         ("/templates/packages.nix", "path", "flake-modules/packages.nix"),
     ] {
         assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await[key], value);
     }
     let result = request(&router, Method::GET, "/clear", None, StatusCode::OK).await;
-    assert_eq!(result["message"], json!({"Hosts":1,"Modules":1,"Templates":2,"Profiles":1,"Raw":0}));
-    for path in ["/hosts", "/modules", "/profiles", "/templates"] {
+    assert_eq!(result["message"], json!({"Hosts":1,"Modules":1,"Templates":2,"Profiles":1,"Raw":0,"Packages":1}));
+    for path in ["/hosts", "/modules", "/profiles", "/templates", "/packages"] {
         assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await["len"], 0);
     }
 }
