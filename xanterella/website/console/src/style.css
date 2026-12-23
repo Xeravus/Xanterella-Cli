@@ -815,3 +815,16 @@ dd {
     transition: none !important;
   }
 }
+
+dialog.templateEditor { width: min(850px, 94vw); }
+.templateEditor header code, .templateEditor footer span { color: var(--muted); font-size: .85rem; }
+.templateEditor textarea { height: min(48dvh, 30rem); line-height: 1.55; tab-size: 2; resize: vertical; }
+.templateEditor footer { align-items: center; }
+.templateEditor footer span { margin-right: auto; }
+.templateEditor .error { white-space: pre-wrap; }
+.editorTabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .65rem; }
+.editorTabs button[aria-pressed="true"] { background: #263c2d; color: white; }
+.nixEditor { border: 1px solid #bcc8b9; border-radius: 6px; overflow: hidden; }
+.nixEditor .cm-editor { height: min(52dvh, 36rem); background: #fcfdfb; }
+.nixEditor .cm-scroller { overflow: auto; font: .9rem/1.55 var(--mono); }
+.nixEditor .cm-gutters { background: #f1f4ec; }

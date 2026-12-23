@@ -119,3 +119,52 @@ async fn git_provider_is_read_only() {
     request(&router, Method::POST, "/settings", Some(change), StatusCode::NOT_FOUND).await;
     assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, original);
 }
+
+#[tokio::test]
+async fn template_editor_preserves_source_on_conflicts_and_parse_errors() {
+    let router = create_app(test_state().await);
+    let path = "/templates/editor/source";
+    let template = json!({"name":"editor","path":"editor.nix","config":[{"Bool":true}]});
+    request(&router, Method::POST, "/templates/create", Some(template), StatusCode::OK).await;
+    let original = request(&router, Method::GET, path, None, StatusCode::OK).await;
+    assert_eq!(original["source"].as_str().unwrap().trim(), "true");
+    let edit = json!({"source":"false","hash":original["hash"]});
+    let saved = request(&router, Method::PUT, path, Some(edit.clone()), StatusCode::OK).await;
+    assert_ne!(saved["hash"], original["hash"]);
+    request(&router, Method::PUT, path, Some(edit), StatusCode::CONFLICT).await;
+    let empty = json!({"source":"","hash":saved["hash"]});
+    request(&router, Method::PUT, path, Some(empty), StatusCode::UNPROCESSABLE_ENTITY).await;
+    let current = request(&router, Method::GET, path, None, StatusCode::OK).await;
+    assert_eq!(current["source"].as_str().unwrap().trim(), "false");
+    assert_eq!(current["hash"], saved["hash"]);
+    let next = json!({"source":"true","hash":saved["hash"]});
+    request(&router, Method::PUT, path, Some(next), StatusCode::OK).await;
+}
+
+#[tokio::test]
+async fn inventory_editor_round_trips_each_source_field() {
+    let dir = support::TestDir::new();
+    flake::write_flake(dir.path());
+    let state = test_state().await;
+    state.config.write().await.config_directory = dir.path().display().to_string();
+    let router = create_app(state);
+    request(&router, Method::GET, "/extract", None, StatusCode::OK).await;
+
+    for (i, path) in [
+        "/hosts/worker/source/config", "/hosts/worker/source/hardware",
+        "/hosts/worker/source/imports", "/hosts/worker/source/options",
+        "/hosts/worker/source/profiles", "/modules/editor/source/config",
+        "/modules/editor/source/options", "/profiles/worker/source/options",
+        "/packages/nixpkgs/source",
+    ].iter().enumerate() {
+        let initial = request(&router, Method::GET, path, None, StatusCode::OK).await;
+        let key = format!("input{i}");
+        let draft = format!("{{ {key}.follows = \"nixpkgs\"; }}");
+        let body = json!({"source": draft, "hash": initial["hash"]});
+        let saved = request(&router, Method::PUT, path, Some(body.clone()), StatusCode::OK).await;
+        let current = request(&router, Method::GET, path, None, StatusCode::OK).await;
+        assert!(current["source"].as_str().unwrap().contains(&key), "{path}");
+        assert_eq!(current["hash"], saved["hash"]);
+        request(&router, Method::PUT, path, Some(body), StatusCode::CONFLICT).await;
+    }
+}

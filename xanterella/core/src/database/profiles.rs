@@ -1,6 +1,8 @@
 use serde_json::Value;
 use sqlx::types::Json;
 
+use crate::prolyxena::CheckValidity;
+use crate::database::db::DBError;
 use crate::{
     database::{
         Database,
@@ -11,8 +13,11 @@ use crate::{
 };
 
 impl Database {
-    pub async fn add_profile(&self, profile: &CreateProfile) -> Result<(), sqlx::Error> {
+    pub async fn add_profile(&self, profile: &CreateProfile) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&profile).unwrap());
+        
+        profile.check_nix().map_err(DBError::Invalid)?; 
+
         let json_options = Json(&profile.options);
         sqlx::query!(
             "INSERT INTO profiles (name, dir, options, hash) VALUES (?, ?, ?, ?)",
@@ -26,8 +31,11 @@ impl Database {
         Ok(())
     }
 
-    pub async fn update_profile(&self, profile: &CreateProfile) -> Result<(), sqlx::Error> {
+    pub async fn update_profile(&self, profile: &CreateProfile) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&profile).unwrap());
+        
+        profile.check_nix().map_err(DBError::Invalid)?; 
+
         let json_options = Json(&profile.options);
         sqlx::query!(
             r#"
@@ -50,7 +58,27 @@ impl Database {
         Ok(())
     }
 
-    pub async fn import_profile(&self, profile: &CreateProfile) -> Result<(), sqlx::Error> {
+    pub async fn save_profile_hash(
+        &self, id: i64, base_hash: Option<&str>, profile: &CreateProfile,
+    ) -> Result<Option<String>, DBError> {
+        let hash = super::validated_hash(profile)?;
+        let result = sqlx::query(
+            "UPDATE profiles
+             SET name = ?, dir = ?, options = ?, hash = ?
+             WHERE id = ? AND hash IS ?",
+        )
+        .bind(&profile.name)
+        .bind(&profile.dir)
+        .bind(Json(&profile.options))
+        .bind(&hash)
+        .bind(id)
+        .bind(base_hash)
+        .execute(&self.pool)
+        .await?;
+        Ok((result.rows_affected() == 1).then_some(hash))
+    }
+
+    pub async fn import_profile(&self, profile: &CreateProfile) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&profile).unwrap());
         let db_profile = self.get_profile(&profile.name).await?;
         match compare_hash(db_profile.as_ref(), &hash) {
@@ -63,12 +91,12 @@ impl Database {
         }
     }
 
-    pub async fn profile_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
+    pub async fn profile_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, DBError> {
         let profile = self.get_profile(name).await?;
         Ok(compare_hash(profile.as_ref(), hash))
     }
 
-    pub async fn list_profiles(&self) -> Result<Vec<DBProfile>, sqlx::Error> {
+    pub async fn list_profiles(&self) -> Result<Vec<DBProfile>, DBError> {
         let profiles = sqlx::query_as!(
             DBProfile,
             r#"
@@ -86,7 +114,7 @@ impl Database {
         Ok(profiles)
     }
 
-    pub async fn get_profile(&self, name: &str) -> Result<Option<DBProfile>, sqlx::Error> {
+    pub async fn get_profile(&self, name: &str) -> Result<Option<DBProfile>, DBError> {
         let profile = sqlx::query_as!(
             DBProfile,
             r#"
@@ -106,12 +134,12 @@ impl Database {
         Ok(profile)
     }
 
-    pub async fn delete_profile(&self, name: &str) -> Result<u64, sqlx::Error> {
+    pub async fn delete_profile(&self, name: &str) -> Result<u64, DBError> {
         let result = sqlx::query!("DELETE FROM profiles WHERE name = ?", name).execute(&self.pool).await?;
         Ok(result.rows_affected())
     }
 
-    pub async fn profile_get_hosts(&self, profile_name: &str) -> Result<Vec<DBHost>, sqlx::Error> {
+    pub async fn profile_get_hosts(&self, profile_name: &str) -> Result<Vec<DBHost>, DBError> {
         let hosts = sqlx::query_as!(
             DBHost,
             r#"
@@ -140,20 +168,20 @@ impl Database {
         Ok(hosts)
     }
 
-    pub async fn profile_add_option(&self, profile_name: &str, option: Value) -> Result<(), sqlx::Error> {
+    pub async fn profile_add_option(&self, profile_name: &str, option: Value) -> Result<(), DBError> {
         let mut profile = match self.get_profile(profile_name).await? {
             Some(p) => p,
-            None => return Err(sqlx::Error::RowNotFound),
+            None => return Err(DBError::Database(sqlx::Error::RowNotFound)),
         };
         profile.options.0.push(option);
         self.update_profile(&CreateProfile::from(profile)).await?;
         Ok(())
     }
 
-    pub async fn profile_remove_option(&self, profile_name: &str, option: Value) -> Result<(), sqlx::Error> {
+    pub async fn profile_remove_option(&self, profile_name: &str, option: Value) -> Result<(), DBError> {
         let mut profile = match self.get_profile(profile_name).await? {
             Some(p) => p,
-            None => return Err(sqlx::Error::RowNotFound),
+            None => return Err(DBError::Database(sqlx::Error::RowNotFound)),
         };
         if let Some(index) = profile.options.0.iter().position(|e| *e == option) {
             profile.options.0.swap_remove(index);
@@ -165,6 +193,7 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
+    use super::DBError;
     use serde_json::json;
 
     use crate::{
@@ -249,10 +278,10 @@ mod tests {
         assert_eq!(profile_after.options.0.len(), 0);
 
         let err_add = db.profile_add_option("ghost-profile", json!({"port": 8080})).await;
-        assert!(matches!(err_add, Err(sqlx::Error::RowNotFound)));
+        assert!(matches!(err_add, Err(DBError::Database(sqlx::Error::RowNotFound))));
 
         let err_remove = db.profile_remove_option("ghost-profile", json!({"port": 8080})).await;
-        assert!(matches!(err_remove, Err(sqlx::Error::RowNotFound)));
+        assert!(matches!(err_remove, Err(DBError::Database(sqlx::Error::RowNotFound))));
     }
 
     #[tokio::test]

@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use thiserror::Error;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,6 +10,15 @@ use sqlx::{
 };
 
 use crate::hashing::ImportOutcome;
+
+#[derive(Debug, Error)]
+  pub enum DBError {
+      #[error("Ungültiges Nix: {0}")]
+      Invalid(String),
+
+      #[error(transparent)]
+      Database(#[from] sqlx::Error),
+  }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]

@@ -1,5 +1,6 @@
 use std::{collections::hash_map::DefaultHasher, fmt::Write, fs, path::PathBuf, str::from_utf8};
 use crate::database::db::DBPackage;
+use crate::generate::NixValuesExtract;
 
 use prolyxena::engine::{
     core::NixValue,
@@ -49,6 +50,10 @@ pub enum ExtractError {
     Write { e: String },
 }
 
+pub trait CheckValidity {
+    fn check_nix(&self) -> Result<(), String>;
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CreateHost {
     pub hostname: String,
@@ -78,6 +83,18 @@ impl From<DBHost> for CreateHost {
     }
 }
 
+impl CheckValidity for CreateHost {
+    fn check_nix(&self) -> Result<(), String> {
+        let _ = &self.profiles.format_nix_values()?;
+        let _ = &self.hardware.format_nix_values()?;
+        let _ = &self.options.format_nix_values()?;
+        let _ = &self.config.format_nix_values()?;
+        let _ = &self.imports.format_nix_values()?;
+        Ok(())
+    }
+}
+
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CreateProfile {
     pub name: String,
@@ -93,6 +110,13 @@ impl From<DBProfile> for CreateProfile {
             options: db_profile.options.0,
         }
     }
+}
+
+impl CheckValidity for CreateProfile {
+    fn check_nix(&self) -> Result<(), String> {
+        let _ = &self.options.format_nix_values()?;
+        Ok(())
+        }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -116,6 +140,14 @@ impl From<DBModul> for CreateModul {
     }
 }
 
+impl CheckValidity for CreateModul {
+    fn check_nix(&self) -> Result<(), String> {
+        let _ = &self.options.format_nix_values()?;
+        let _ = &self.config.format_nix_values()?;
+        Ok(())
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CreateTemplate {
     pub name: String,
@@ -130,6 +162,13 @@ impl From<DBTemplate> for CreateTemplate {
             path: db_template.path,
             config: db_template.config.0,
         }
+    }
+}
+
+impl CheckValidity for CreateTemplate {
+    fn check_nix(&self) -> Result<(), String> {
+        let _ = &self.config.format_nix_values()?;
+        Ok(())
     }
 }
 
@@ -158,6 +197,13 @@ pub struct CreatePackage {
     pub url: String,
     pub flake: bool,
     pub follows: Vec<Value>,
+}
+
+impl CheckValidity for CreatePackage {
+    fn check_nix(&self) -> Result<(), String> {
+        let _ = &self.follows.format_nix_values()?;
+        Ok(())
+    }
 }
 
 impl From<DBPackage> for CreatePackage {

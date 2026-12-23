@@ -1,3 +1,4 @@
+use crate::database::db::DBError;
 use serde_json::Value;
 use sqlx::types::Json;
 
@@ -47,9 +48,44 @@ impl Database {
         Ok(())
     }
 
+    pub async fn save_template_source(
+        &self, id: i64, base_hash: Option<&str>, template: &CreateTemplate,
+    ) -> Result<Option<String>, sqlx::Error> {
+        let bytes = serde_json::to_vec(template).map_err(|e| sqlx::Error::Encode(Box::new(e)))?;
+        let hash = content_hash(&bytes);
+        let result = sqlx::query("UPDATE templates SET config = ?, hash = ? WHERE id = ? AND hash IS ?")
+            .bind(Json(&template.config))
+            .bind(&hash)
+            .bind(id)
+            .bind(base_hash)
+            .execute(&self.pool)
+            .await?;
+        Ok((result.rows_affected() == 1).then_some(hash))
+    }
+
     pub async fn delete_template(&self, name: &str) -> Result<u64, sqlx::Error> {
         let result = sqlx::query!("DELETE FROM templates WHERE name = ?", name).execute(&self.pool).await?;
         Ok(result.rows_affected())
+    }
+
+    pub async fn save_template_hash(
+        &self, id: i64, base_hash: Option<&str>, template: &CreateTemplate,
+    ) -> Result<Option<String>, DBError> {
+        let hash = super::validated_hash(template)?;
+        let result = sqlx::query(
+            "UPDATE templates
+             SET name = ?, path = ?, config = ?, hash = ?
+             WHERE id = ? AND hash IS ?",
+        )
+        .bind(&template.name)
+        .bind(&template.path)
+        .bind(Json(&template.config))
+        .bind(&hash)
+        .bind(id)
+        .bind(base_hash)
+        .execute(&self.pool)
+        .await?;
+        Ok((result.rows_affected() == 1).then_some(hash))
     }
 
     pub async fn import_template(&self, template: &CreateTemplate) -> Result<(), sqlx::Error> {

@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 
 const endpoints =
-  "hosts|profiles|modules|templates|raw|health|stream|ping|config|deploy|generate|extract|clear|wipe";
+  "hosts|profiles|modules|templates|packages|raw|health|stream|ping|config|deploy|generate|extract|clear|wipe";
 export default defineConfig({
   esbuild: { jsxImportSource: "preact", jsx: "automatic" },
   server: {

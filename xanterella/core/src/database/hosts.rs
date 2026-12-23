@@ -1,5 +1,7 @@
 use sqlx::types::Json;
 use serde_json::Value;
+use crate::prolyxena::CheckValidity;
+use crate::database::db::DBError;
 
 use crate::{
     database::db::{DBHost, Database, compare_hash},
@@ -8,8 +10,10 @@ use crate::{
 };
 
 impl Database {
-    pub async fn add_host(&self, host: &CreateHost) -> Result<(), sqlx::Error> {
+    pub async fn add_host(&self, host: &CreateHost) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&host).unwrap());
+
+        host.check_nix().map_err(DBError::Invalid)?;
 
         let json_profiles = Json(&host.profiles);
         let json_hardware = Json(&host.hardware);
@@ -48,8 +52,11 @@ impl Database {
         Ok(())
     }
 
-    pub async fn update_host(&self, host: &CreateHost) -> Result<(), sqlx::Error> {
+    pub async fn update_host(&self, host: &CreateHost) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&host).unwrap());
+
+        host.check_nix().map_err(DBError::Invalid)?;
+
         let json_profiles = Json(&host.profiles);
         let json_hardware = Json(&host.hardware);
         let json_options = Json(&host.options);
@@ -88,7 +95,33 @@ impl Database {
         Ok(())
     }
 
-    pub async fn import_host(&self, host: &CreateHost) -> Result<(), sqlx::Error> {
+    pub async fn save_host_hash(
+        &self, id: i64, base_hash: Option<&str>, host: &CreateHost,
+    ) -> Result<Option<String>, DBError> {
+        let hash = super::validated_hash(host)?;
+        let result = sqlx::query(
+            "UPDATE hosts
+             SET hostname = ?, ip = ?, system = ?, remote_deploy = ?, profiles = ?, hardware = ?, options = ?, config = ?, imports = ?, hash = ?
+             WHERE id = ? AND hash IS ?",
+        )
+        .bind(&host.hostname)
+        .bind(&host.ip)
+        .bind(&host.system)
+        .bind(host.remote_deploy)
+        .bind(Json(&host.profiles))
+        .bind(Json(&host.hardware))
+        .bind(Json(&host.options))
+        .bind(Json(&host.config))
+        .bind(Json(&host.imports))
+        .bind(&hash)
+        .bind(id)
+        .bind(base_hash)
+        .execute(&self.pool)
+        .await?;
+        Ok((result.rows_affected() == 1).then_some(hash))
+    }
+
+    pub async fn import_host(&self, host: &CreateHost) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&host).unwrap());
         let db_host = self.get_host(&host.hostname).await?;
         match compare_hash(db_host.as_ref(), &hash) {
@@ -101,17 +134,17 @@ impl Database {
         }
     }
 
-    pub async fn host_compare_hash(&self, hostname: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
+    pub async fn host_compare_hash(&self, hostname: &str, hash: &str) -> Result<ImportOutcome, DBError> {
         let host = self.get_host(hostname).await?;
         Ok(compare_hash(host.as_ref(), hash))
     }
 
-    pub async fn delete_host(&self, hostname: &str) -> Result<u64, sqlx::Error> {
+    pub async fn delete_host(&self, hostname: &str) -> Result<u64, DBError> {
         let result = sqlx::query!("DELETE FROM hosts WHERE hostname = ?", hostname).execute(&self.pool).await?;
         Ok(result.rows_affected())
     }
 
-    pub async fn get_host(&self, hostname: &str) -> Result<Option<DBHost>, sqlx::Error> {
+    pub async fn get_host(&self, hostname: &str) -> Result<Option<DBHost>, DBError> {
         let host = sqlx::query_as!(
             DBHost,
             r#"
@@ -137,7 +170,7 @@ impl Database {
         Ok(host)
     }
 
-    pub async fn list_hosts(&self) -> Result<Vec<DBHost>, sqlx::Error> {
+    pub async fn list_hosts(&self) -> Result<Vec<DBHost>, DBError> {
         let hosts = sqlx::query_as!(
             DBHost,
             r#"
@@ -161,20 +194,20 @@ impl Database {
         Ok(hosts)
     }
 
-    pub async fn host_add_profile(&self, hostname: &str, profile: Value) -> Result<(), sqlx::Error> {
+    pub async fn host_add_profile(&self, hostname: &str, profile: Value) -> Result<(), DBError> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
-            None => return Err(sqlx::Error::RowNotFound),
+            None => return Err(DBError::Database(sqlx::Error::RowNotFound)),
         };
         host.profiles.0.push(profile);
         self.update_host(&CreateHost::from(host)).await?;
         Ok(())
     }
 
-    pub async fn host_remove_profile(&self, hostname: &str, profile: Value) -> Result<(), sqlx::Error> {
+    pub async fn host_remove_profile(&self, hostname: &str, profile: Value) -> Result<(), DBError> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
-            None => return Err(sqlx::Error::RowNotFound),
+            None => return Err(DBError::Database(sqlx::Error::RowNotFound)),
         };
         if let Some(index) = host.profiles.0.iter().position(|e| *e == profile) {
             host.profiles.0.swap_remove(index);
@@ -183,20 +216,20 @@ impl Database {
         Ok(())
     }
 
-    pub async fn host_add_option(&self, hostname: &str, option: Value) -> Result<(), sqlx::Error> {
+    pub async fn host_add_option(&self, hostname: &str, option: Value) -> Result<(), DBError> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
-            None => return Err(sqlx::Error::RowNotFound),
+            None => return Err(DBError::Database(sqlx::Error::RowNotFound)),
         };
         host.options.0.push(option);
         self.update_host(&CreateHost::from(host)).await?;
         Ok(())
     }
 
-    pub async fn host_remove_option(&self, hostname: &str, option: Value) -> Result<(), sqlx::Error> {
+    pub async fn host_remove_option(&self, hostname: &str, option: Value) -> Result<(), DBError> {
         let mut host = match self.get_host(hostname).await? {
             Some(h) => h,
-            None => return Err(sqlx::Error::RowNotFound),
+            None => return Err(DBError::Database(sqlx::Error::RowNotFound)),
         };
         if let Some(index) = host.options.0.iter().position(|e| *e == option) {
             host.options.0.swap_remove(index);
@@ -208,6 +241,7 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
+    use super::DBError;
     use serde_json::json;
 
     use crate::{database::tests_utils::setup_test_db, prolyxena::CreateHost};
@@ -375,10 +409,10 @@ mod tests {
         assert_eq!(host_after.profiles.0.len(), 0);
 
         let err = db.host_add_profile("ghost-node", json!("web-server")).await;
-        assert!(matches!(err, Err(sqlx::Error::RowNotFound)));
+        assert!(matches!(err, Err(DBError::Database(sqlx::Error::RowNotFound))));
 
         let err_remove = db.host_remove_profile("ghost-node", json!("web-server")).await;
-        assert!(matches!(err_remove, Err(sqlx::Error::RowNotFound)));
+        assert!(matches!(err_remove, Err(DBError::Database(sqlx::Error::RowNotFound))));
     }
 
     #[tokio::test]
@@ -408,9 +442,9 @@ mod tests {
         assert_eq!(host_after.options.0.len(), 0);
 
         let err = db.host_add_option("ghost-node", json!({"port": 80})).await;
-        assert!(matches!(err, Err(sqlx::Error::RowNotFound)));
+        assert!(matches!(err, Err(DBError::Database(sqlx::Error::RowNotFound))));
 
         let err_remove = db.host_remove_option("ghost-node", json!({"port": 80})).await;
-        assert!(matches!(err_remove, Err(sqlx::Error::RowNotFound)));
+        assert!(matches!(err_remove, Err(DBError::Database(sqlx::Error::RowNotFound))));
     }
 }

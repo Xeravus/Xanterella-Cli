@@ -14,6 +14,8 @@ use serde::Serialize;
 use xanterella_core::hashing::ImportOutcome;
 use xanterella_core::prolyxena::CompareHash;
 use crate::NixValuesExtract;
+use prolyxena::engine::generator::generate::IntoNixValue;
+use serde::Deserialize;
 
 #[derive(Serialize)]
 pub struct ApiPackagesResponse {
@@ -31,17 +33,25 @@ pub struct PackagesResponse {
     pub follows: String,
 }
 
-impl From<DBPackage> for PackagesResponse {
-    fn from(db_package: DBPackage) -> Self {
-        Self {
+impl TryFrom<DBPackage> for PackagesResponse {
+    type Error = ApiError;
+
+    fn try_from(db_package: DBPackage) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: db_package.id,
             name: db_package.name,
             url: db_package.url,
             flake: db_package.flake,
             hash: db_package.hash,
-            follows: db_package.follows.0.format_nix_values(),
-        }
+            follows: db_package.follows.0.format_nix_values().map_err(|err| ApiError::Unprocessable(err.to_string()))?,
+        })
     }
+}
+
+#[derive(Deserialize)]
+pub struct PackagesRequest {
+    pub source: String,
+    pub hash: Option<String>,
 }
 
 pub async fn create_package(State(state): State<Arc<AppState>>, Json(payload): Json<CreatePackage>) -> Result<Json<Value>, ApiError> {
@@ -108,7 +118,7 @@ pub async fn delete_package(State(state): State<Arc<AppState>>, Path(name): Path
 pub async fn list_packages(State(state): State<Arc<AppState>>) -> Result<Json<ApiPackagesResponse>, ApiError> {
     let packages = state.db.list_packages().await.map_err(|_| ApiError::InternalError)?;
     let len = packages.len();
-    let response: Vec<PackagesResponse> = packages.into_iter().map(PackagesResponse::from).collect();
+    let response: Vec<PackagesResponse> = packages.into_iter().map(PackagesResponse::try_from).collect::<Result<Vec<PackagesResponse>, ApiError>>()?;
     Ok(Json(ApiPackagesResponse {
         len: len.try_into().unwrap(),
         packages: response,
@@ -123,4 +133,29 @@ pub async fn check_package(
         Some(t) => Ok(Json(t)),
         None => Err(ApiError::NotFound),
     }
+}
+
+pub async fn get_package_source(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> Result<Json<Value>, ApiError> {
+    let source = PackagesResponse::try_from(state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?)?;
+    Ok(Json(json!({
+        "source": source.follows,
+        "hash": source.hash,
+    })))
+}
+
+pub async fn put_package_source(State(state): State<Arc<AppState>>, Path(name): Path<String>, Json(payload): Json<PackagesRequest>) -> Result<Json<Value>, ApiError> {
+    let source = state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+    let edited_config = payload.source.into_nix().map_err(|err| ApiError::Unprocessable(err.to_string()))?.ok_or_else(|| ApiError::Unprocessable("Das Package ist leer.".into()))?;
+    let edited_package = CreatePackage {
+        name: source.name,
+        url: source.url,
+        flake: source.flake,
+        follows: vec![serde_json::json!(edited_config)].into(),
+    };
+    let hash = state.db.save_package_hash(source.id, payload.hash.as_deref(), &edited_package)
+        .await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::Conflict)?;
+    Ok(Json(json!({
+        "status": "success",
+        "hash": hash,
+    })))
 }

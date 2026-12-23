@@ -35,7 +35,7 @@ pub enum ApiError {
     NotFound,
     InvalidInput(String),
     InternalError,
-    Conflict,
+    Conflict,Unprocessable(String),
 }
 
 impl IntoResponse for ApiError {
@@ -45,6 +45,7 @@ impl IntoResponse for ApiError {
             ApiError::InvalidInput(err) => (StatusCode::BAD_REQUEST, err),
             ApiError::InternalError => (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error".to_string()),
             ApiError::Conflict => (StatusCode::CONFLICT, "Conflict".to_string()),
+            ApiError::Unprocessable(err) => (StatusCode::UNPROCESSABLE_ENTITY, format!("Unprocessable Input: {}", err)),
         };
 
         let body = Json(json!({

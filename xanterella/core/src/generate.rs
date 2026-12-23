@@ -18,23 +18,23 @@ use crate::{
 };
 
 pub trait NixValuesExtract {
-    fn format_nix_values(&self) -> String;
+    fn format_nix_values(&self) -> Result<String, String>;
 }
 
 impl NixValuesExtract for [serde_json::Value] {
-    fn format_nix_values(&self) -> String {
-        self.iter()
+    fn format_nix_values(&self) -> Result<String, String> {
+        Ok(self.iter()
             .map(|val| {
                 if let Ok(nix_ast) = serde_json::from_value::<NixValue>(val.clone()) {
-                    return nix_ast.format_nix(0);
+                    return Ok(nix_ast.format_nix(0));
                 }
                 if let Ok(map) = serde_json::from_value::<indexmap::IndexMap<String, NixValue>>(val.clone()) {
-                    return NixValue::AttrSet(map).format_nix(0);
+                    return Ok(NixValue::AttrSet(map).format_nix(0));
                 }
-                format!("Deserialisierungs-Fehler beim Lesen. \n Ursprüngliches JSON: {}", val)
+                return Err(format!("Deserialisierungs-Fehler beim Lesen. \n Ursprüngliches JSON: {}", val));
             })
-            .collect::<Vec<String>>()
-            .join("\n")
+            .collect::<Result<Vec<String>, String>>()?
+            .join("\n"))
     }
 }
 
@@ -51,6 +51,9 @@ pub enum GenerateError {
 
     #[error("Generation-Fehler: Konnte '{file}' nicht erstellen: {e}")]
     Generation { file: String, e: String },
+
+    #[error("Serializierungs-Fehler: Konnte JSON nicht in Nix parsen: {e}")]
+    Serialize {  e: String },
 }
 
 pub async fn generate_hosts<C: CommandRunner>(
@@ -65,12 +68,12 @@ pub async fn generate_hosts<C: CommandRunner>(
     let mut colmena_string = colmena_template.start;
 
     for data in hosts {
-        let imports = data.imports.0.format_nix_values();
+        let imports = data.imports.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?;
         temp.clear();
         write!(&mut temp, "hosts/{}/configuration.nix", data.hostname).map_err(|e| GenerateError::Write {
             e: e.to_string(),
         })?;
-        prolyxena.generate_file(&temp, data.config.0.format_nix_values()).map_err(|e| GenerateError::Generation {
+        prolyxena.generate_file(&temp, data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
             file: temp.clone(),
             e: e.to_string(),
         })?;
@@ -79,7 +82,7 @@ pub async fn generate_hosts<C: CommandRunner>(
         write!(&mut temp, "hosts/{}/hardware-configuration.nix", data.hostname).map_err(|e| GenerateError::Write {
             e: e.to_string(),
         })?;
-        prolyxena.generate_file(&temp, data.hardware.0.format_nix_values()).map_err(|e| GenerateError::Generation {
+        prolyxena.generate_file(&temp, data.hardware.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
             file: temp.clone(),
             e: e.to_string(),
         })?;
@@ -140,7 +143,7 @@ pub async fn generate_profiles(prolyxena: &mut FsData, profiles: Vec<DBProfile>)
             })?;
         }
 
-        prolyxena.generate_file(&temp, data.options.0.format_nix_values()).map_err(|e| GenerateError::Generation {
+        prolyxena.generate_file(&temp, data.options.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
             file: temp.to_string(),
             e,
         })?;
@@ -161,7 +164,7 @@ pub async fn generate_modules(prolyxena: &mut FsData, modules: Vec<DBModul>) -> 
         } else {
             format!("modules/{}/{}.nix", data.category, data.name)
         };
-        prolyxena.generate_file(&path, data.config.0.format_nix_values()).map_err(|e| GenerateError::Generation {
+        prolyxena.generate_file(&path, data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
             file: path.to_string(),
             e,
         })?;
@@ -209,7 +212,7 @@ pub async fn generate_templates(
     }
 
     for data in templates {
-        prolyxena.generate_file(&data.path, data.config.0.format_nix_values()).map_err(|e| {
+        prolyxena.generate_file(&data.path, data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| {
             GenerateError::Generation {
                 file: data.path.to_string(),
                 e,

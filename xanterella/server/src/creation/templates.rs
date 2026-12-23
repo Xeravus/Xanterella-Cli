@@ -1,4 +1,6 @@
 use std::sync::Arc;
+use serde::Deserialize;
+use prolyxena::engine::generator::generate::IntoNixValue;
 
 use axum::{
     Json,
@@ -30,21 +32,29 @@ pub struct TemplatesResponse {
     pub hash: Option<String>,
 }
 
-impl From<DBTemplate> for TemplatesResponse {
-    fn from(db_template: DBTemplate) -> Self {
-        Self {
+impl TryFrom<DBTemplate> for TemplatesResponse {
+    type Error = ApiError;
+
+    fn try_from(db_template: DBTemplate) -> Result<Self, Self::Error> {
+        Ok(Self {
             id: db_template.id,
             name: db_template.name,
             path: db_template.path,
-            config: db_template.config.0.format_nix_values(),
+            config: db_template.config.0.format_nix_values().map_err(|err| ApiError::Unprocessable(err.to_string()))?,
             hash: db_template.hash,
-        }
+        })
     }
+}
+
+#[derive(Deserialize)]
+pub struct TemplatesRequest {
+    pub source: String,
+    pub hash: Option<String>,
 }
 
 pub async fn create_template(
     State(state): State<Arc<AppState>>, Json(payload): Json<CreateTemplate>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<Json<Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
         step: format!("Add Template '{}'", payload.name),
@@ -64,7 +74,7 @@ pub async fn create_template(
 
 pub async fn update_template(
     State(state): State<Arc<AppState>>, Json(payload): Json<CreateTemplate>,
-) -> Result<Json<serde_json::Value>, ApiError> {
+) -> Result<Json<Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
         step: format!("Update Template '{}'", payload.name),
@@ -114,7 +124,7 @@ pub async fn delete_template(
 pub async fn list_templates(State(state): State<Arc<AppState>>) -> Result<Json<ApiTemplatesResponse>, ApiError> {
     let templates = state.db.list_templates().await.map_err(|_| ApiError::InternalError)?;
     let len = templates.len();
-    let response: Vec<TemplatesResponse> = templates.into_iter().map(TemplatesResponse::from).collect();
+    let response: Vec<TemplatesResponse> = templates.into_iter().map(TemplatesResponse::try_from).collect::<Result<Vec<TemplatesResponse>, ApiError>>()?;
     Ok(Json(ApiTemplatesResponse {
         len: len.try_into().unwrap(),
         templates: response,
@@ -129,4 +139,28 @@ pub async fn check_template(
         Some(t) => Ok(Json(t)),
         None => Err(ApiError::NotFound),
     }
+}
+
+pub async fn get_template_source(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> Result<Json<Value>, ApiError> {
+    let source = TemplatesResponse::try_from(state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?)?;
+    Ok(Json(json!({
+        "source": source.config,
+        "hash": source.hash,
+    })))
+}
+
+pub async fn put_template_source(State(state): State<Arc<AppState>>, Path(name): Path<String>, Json(payload): Json<TemplatesRequest>) -> Result<Json<Value>, ApiError> {
+    let source = state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+    let edited_config = payload.source.into_nix().map_err(|err| ApiError::Unprocessable(err.to_string()))?.ok_or_else(|| ApiError::Unprocessable("Das Template ist leer.".into()))?;
+    let edited_template = CreateTemplate {
+        name: source.name,
+        path: source.path,
+        config: vec![serde_json::json!(edited_config)].into(),
+    };
+    let hash = state.db.save_template_hash(source.id, payload.hash.as_deref(), &edited_template)
+        .await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::Conflict)?;
+    Ok(Json(json!({
+        "status": "success",
+        "hash": hash,
+    })))
 }

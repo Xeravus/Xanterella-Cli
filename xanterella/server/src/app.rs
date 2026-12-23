@@ -5,6 +5,16 @@ use crate::creation::packages::create_package;
 use crate::creation::packages::list_packages;
 use crate::creation::packages::compare_package_hash;
 use crate::creation::packages::update_package;
+use crate::creation::templates::get_template_source;
+use crate::creation::templates::put_template_source;
+use crate::creation::hosts::get_host_source;
+use crate::creation::packages::put_package_source;
+use crate::creation::packages::get_package_source;
+use crate::creation::modules::put_modul_source;
+use crate::creation::modules::get_modul_source;
+use crate::creation::profiles::put_profile_source;
+use crate::creation::profiles::get_profile_source;
+use crate::creation::hosts::put_host_source;
 
 use axum::{
     Json, Router,
@@ -62,22 +72,26 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/hosts/:hostname", get(check_host).delete(delete_host))
         .route("/hosts/:hostname/profiles", post(host_add_profile).delete(host_remove_profile))
         .route("/hosts/:hostname/option", post(host_add_option).delete(host_remove_option))
+        .route("/hosts/:hostname/source/:field", get(get_host_source).put(put_host_source))
         .route("/profiles", get(list_profiles))
         .route("/profiles/create", post(create_profile))
         .route("/profiles/update", post(update_profile))
         .route("/profiles/hash", post(compare_profile_hash))
         .route("/profiles/:name", get(check_profile).delete(delete_profile))
         .route("/profiles/:name/option", post(profile_add_option).delete(profile_remove_option))
+        .route("/profiles/:name/source/options", get(get_profile_source).put(put_profile_source))
         .route("/modules", get(list_modules))
         .route("/modules/create", post(create_modul))
         .route("/modules/update", post(update_modul))
         .route("/modules/hash", post(compare_modul_hash))
         .route("/modules/:name", get(check_modul).delete(delete_modul))
+        .route("/modules/:name/source/:field", get(get_modul_source).put(put_modul_source))
         .route("/templates", get(list_templates))
         .route("/templates/create", post(create_template))
         .route("/templates/update", post(update_template))
         .route("/templates/hash", post(compare_template_hash))
         .route("/templates/:name", get(check_template).delete(delete_template))
+        .route("/templates/:name/source", get(get_template_source).put(put_template_source))
         .route("/raw", get(list_raw))
         .route("/raw/create", post(create_raw))
         .route("/raw/update", post(update_raw))
@@ -88,6 +102,7 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/packages/update", post(update_package))
         .route("/packages/hash", post(compare_package_hash))
         .route("/packages/:name", get(check_package).delete(delete_package))
+        .route("/packages/:name/source", get(get_package_source).put(put_package_source))
         .route("/generations", get(create_generation).post(update_generation))
         .route("/generations/:id", get(check_generation))
         .route("/generations/list", get(list_generations))

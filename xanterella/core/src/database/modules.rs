@@ -1,5 +1,7 @@
 use serde_json::Value;
 use sqlx::types::Json;
+use crate::prolyxena::CheckValidity;
+use crate::database::db::DBError;
 
 use crate::{
     database::db::{DBModul, Database, compare_hash},
@@ -8,8 +10,11 @@ use crate::{
 };
 
 impl Database {
-    pub async fn add_modul(&self, modul: &CreateModul) -> Result<(), sqlx::Error> {
+    pub async fn add_modul(&self, modul: &CreateModul) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&modul).unwrap());
+        
+        modul.check_nix().map_err(DBError::Invalid)?; 
+
         let json_options = Json(&modul.options);
         let json_config = Json(&modul.config);
         sqlx::query!(
@@ -29,8 +34,11 @@ impl Database {
         Ok(())
     }
 
-    pub async fn update_modul(&self, modul: &CreateModul) -> Result<(), sqlx::Error> {
+    pub async fn update_modul(&self, modul: &CreateModul) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&modul).unwrap());
+
+        modul.check_nix().map_err(DBError::Invalid)?; 
+
         let json_options = Json(&modul.options);
         let json_config = Json(&modul.config);
         sqlx::query!(
@@ -58,7 +66,29 @@ impl Database {
         Ok(())
     }
 
-    pub async fn import_modul(&self, modul: &CreateModul) -> Result<(), sqlx::Error> {
+    pub async fn save_modul_hash(
+        &self, id: i64, base_hash: Option<&str>, modul: &CreateModul,
+    ) -> Result<Option<String>, DBError> {
+        let hash = super::validated_hash(modul)?;
+        let result = sqlx::query(
+            "UPDATE modules
+             SET name = ?, desc = ?, category = ?, options = ?, config = ?, hash = ?
+             WHERE id = ? AND hash IS ?",
+        )
+        .bind(&modul.name)
+        .bind(&modul.desc)
+        .bind(&modul.category)
+        .bind(Json(&modul.options))
+        .bind(Json(&modul.config))
+        .bind(&hash)
+        .bind(id)
+        .bind(base_hash)
+        .execute(&self.pool)
+        .await?;
+        Ok((result.rows_affected() == 1).then_some(hash))
+    }
+
+    pub async fn import_modul(&self, modul: &CreateModul) -> Result<(), DBError> {
         let hash = content_hash(&serde_json::to_vec(&modul).unwrap());
 
         let db_modul = self.get_modul(&modul.name).await?;
@@ -72,12 +102,12 @@ impl Database {
         }
     }
 
-    pub async fn modul_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, sqlx::Error> {
+    pub async fn modul_compare_hash(&self, name: &str, hash: &str) -> Result<ImportOutcome, DBError> {
         let module = self.get_modul(name).await?;
         Ok(compare_hash(module.as_ref(), hash))
     }
 
-    pub async fn list_modules(&self) -> Result<Vec<DBModul>, sqlx::Error> {
+    pub async fn list_modules(&self) -> Result<Vec<DBModul>, DBError> {
         let modules = sqlx::query_as!(
             DBModul,
             r#"
@@ -97,7 +127,7 @@ impl Database {
         Ok(modules)
     }
 
-    pub async fn list_modules_category(&self, category: &str) -> Result<Vec<DBModul>, sqlx::Error> {
+    pub async fn list_modules_category(&self, category: &str) -> Result<Vec<DBModul>, DBError> {
         let modules = sqlx::query_as!(
             DBModul,
             r#"
@@ -119,7 +149,7 @@ impl Database {
         Ok(modules)
     }
 
-    pub async fn get_modul(&self, name: &str) -> Result<Option<DBModul>, sqlx::Error> {
+    pub async fn get_modul(&self, name: &str) -> Result<Option<DBModul>, DBError> {
         let modul = sqlx::query_as!(
             DBModul,
             r#"
@@ -141,7 +171,7 @@ impl Database {
         Ok(modul)
     }
 
-    pub async fn delete_modul(&self, name: &str) -> Result<u64, sqlx::Error> {
+    pub async fn delete_modul(&self, name: &str) -> Result<u64, DBError> {
         let result = sqlx::query!("DELETE FROM modules WHERE name = ?", name).execute(&self.pool).await?;
         Ok(result.rows_affected())
     }
