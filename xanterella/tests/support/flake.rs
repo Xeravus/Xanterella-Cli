@@ -1,4 +1,5 @@
 use std::{fs, path::Path};
+
 pub fn write_flake(root: &Path) {
     for (name, content) in [
         (
@@ -19,8 +20,11 @@ pub fn write_flake(root: &Path) {
         ("flake.lock", "{}"),
     ] {
         let path = root.join(name);
+
         fs::create_dir_all(path.parent().unwrap()).unwrap();
+
         fs::write(path, content).unwrap();
     }
+
     fs::write(root.join("icon.bin"), [255, 0, 1]).unwrap();
 }

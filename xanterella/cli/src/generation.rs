@@ -13,14 +13,20 @@ use xanterella_core::{
 };
 
 use crate::{commands::DisplayOption, get_url, server::info::InfoError};
+
 #[derive(Deserialize, Serialize)]
+
 pub struct GenerationsList {
     generations: Vec<DBGeneration>,
 }
+
 #[allow(clippy::result_unit_err)]
+
 pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
+
     let client = Client::new();
+
     let response = client
         .get(format!("http://{}/generations/list", get_url(url, &config)))
         .send()
@@ -32,19 +38,26 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
         .map_err(|source| InfoError::Request {
             source,
         })?;
+
     if response.status().is_success() {
         eprintln!("Generation extracted");
+
         let list = response.json::<GenerationsList>().await.map_err(|source| InfoError::Request {
             source,
         })?;
+
         if list.generations.is_empty() {
             eprintln!("Keine Einträge");
+
             return Ok(());
         }
+
         match display {
             DisplayOption::Simple => {
                 let mut table = Table::new();
+
                 table.load_style(NOTHING).set_header(["ID", "STATUS", "START"]);
+
                 for run in list.generations.into_iter().rev() {
                     table.add_row([
                         Cell::new(run.id),
@@ -56,11 +69,14 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
                         ),
                     ]);
                 }
+
                 println!("{}", table);
             }
             DisplayOption::Default => {
                 let mut builder = Builder::default();
+
                 builder.push_record(["ID", "STATUS", "START"]);
+
                 for run in list.generations.clone().into_iter().rev() {
                     builder.push_record([
                         run.id.to_string(),
@@ -70,9 +86,13 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
                             .unwrap_or_else(|| format!("Ungültiger Zeitstempel ({})", run.date)),
                     ]);
                 }
+
                 let mut table = builder.build();
+
                 table.with(Style::rounded());
+
                 table.modify(Rows::first(), Color::BOLD);
+
                 for (num, run) in list.generations.into_iter().rev().enumerate() {
                     match run.status {
                         GenerationStatus::Started => {}
@@ -87,6 +107,7 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
                         }
                     }
                 }
+
                 println!("{}", table);
             }
             DisplayOption::Json => {
@@ -96,9 +117,11 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
                 println!("{}", toml::to_string_pretty(&list).map_err(InfoError::SerializeTOML)?);
             }
         }
+
         Ok(())
     } else {
         eprintln!("Request-Fehler: Konnte Generations nicht extrahieren: {}", response.status());
+
         Err(InfoError::Extraction {
             status: response.status(),
         })

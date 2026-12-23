@@ -15,12 +15,16 @@ use xanterella_core::{
 };
 
 use crate::{ApiError, AppState, NixValuesExtract};
+
 #[derive(Serialize)]
+
 pub struct ApiHostsResponse {
     pub len: i64,
     pub hosts: Vec<HostsResponse>,
 }
+
 #[derive(Clone, Serialize)]
+
 pub struct HostsResponse {
     pub id: i64,
     pub hostname: String,
@@ -34,8 +38,10 @@ pub struct HostsResponse {
     pub imports: String,
     pub hash: Option<String>,
 }
+
 impl TryFrom<DBHost> for HostsResponse {
     type Error = ApiError;
+
     fn try_from(db_host: DBHost) -> Result<Self, Self::Error> {
         Ok(Self {
             id: db_host.id,
@@ -52,13 +58,17 @@ impl TryFrom<DBHost> for HostsResponse {
         })
     }
 }
+
 #[derive(Serialize, Deserialize)]
+
 pub struct HostsRequest {
     pub source: String,
     pub hash: Option<String>,
 }
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+
 pub enum HostsSourceFields {
     Profiles,
     Hardware,
@@ -66,6 +76,7 @@ pub enum HostsSourceFields {
     Config,
     Imports,
 }
+
 pub async fn create_host(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CreateHost>,
@@ -74,16 +85,20 @@ pub async fn create_host(
         state: EventState::Run,
         step: format!("Add Host '{}'", payload.hostname),
     });
+
     state.db.add_host(&payload).await.map_err(|_| ApiError::InternalError)?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Host '{}' added", payload.hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": payload.hostname
     })))
 }
+
 pub async fn update_host(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CreateHost>,
@@ -92,22 +107,27 @@ pub async fn update_host(
         state: EventState::Run,
         step: format!("Update Host '{}'", payload.hostname),
     });
+
     state.db.import_host(&payload).await.map_err(|_| ApiError::InternalError)?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Host '{}' updated", payload.hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": payload.hostname,
     })))
 }
+
 pub async fn compare_host_hash(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CompareHash>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
     Ok(Json(state.db.host_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
 }
+
 pub async fn delete_host(
     State(state): State<Arc<AppState>>,
     Path(hostname): Path<String>,
@@ -116,39 +136,50 @@ pub async fn delete_host(
         state: EventState::Run,
         step: format!("Delete Host '{}'", hostname),
     });
+
     let deleted = state.db.delete_host(&hostname).await.map_err(|_| ApiError::InternalError)?;
+
     if deleted == 0 {
         return Err(ApiError::NotFound);
     }
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Host '{}' deleted", hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": hostname
     })))
 }
+
 pub async fn list_hosts(State(state): State<Arc<AppState>>) -> Result<Json<ApiHostsResponse>, ApiError> {
     let hosts = state.db.list_hosts().await.map_err(|_| ApiError::InternalError)?;
+
     let len = hosts.len();
+
     let response: Vec<HostsResponse> =
         hosts.into_iter().map(HostsResponse::try_from).collect::<Result<Vec<HostsResponse>, ApiError>>()?;
+
     Ok(Json(ApiHostsResponse {
         len: len.try_into().unwrap(),
         hosts: response,
     }))
 }
+
 pub async fn check_host(
     State(state): State<Arc<AppState>>,
     Path(hostname): Path<String>,
 ) -> Result<Json<DBHost>, ApiError> {
     let host = state.db.get_host(&hostname).await.map_err(|_| ApiError::InternalError)?;
+
     match host {
         Some(h) => Ok(Json(h)),
         None => Err(ApiError::NotFound),
     }
 }
+
 pub async fn host_add_profile(
     State(state): State<Arc<AppState>>,
     Path(hostname): Path<String>,
@@ -158,16 +189,20 @@ pub async fn host_add_profile(
         state: EventState::Run,
         step: format!("Add Profile to Host '{}'", hostname),
     });
+
     state.db.host_add_profile(&hostname, payload).await.map_err(|_| ApiError::InternalError)?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Added Profile to Host '{}'", hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": hostname,
     })))
 }
+
 pub async fn host_remove_profile(
     State(state): State<Arc<AppState>>,
     Path(hostname): Path<String>,
@@ -177,16 +212,20 @@ pub async fn host_remove_profile(
         state: EventState::Run,
         step: format!("Remove Profile from Host '{}'", hostname),
     });
+
     state.db.host_remove_profile(&hostname, payload).await.map_err(|_| ApiError::InternalError)?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Removed Profile from Host '{}'", hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": hostname,
     })))
 }
+
 pub async fn host_add_option(
     State(state): State<Arc<AppState>>,
     Path(hostname): Path<String>,
@@ -196,16 +235,20 @@ pub async fn host_add_option(
         state: EventState::Run,
         step: format!("Add Option to Host '{}'", hostname),
     });
+
     state.db.host_add_option(&hostname, payload).await.map_err(|_| ApiError::InternalError)?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Added Option to Host '{}'", hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": hostname,
     })))
 }
+
 pub async fn host_remove_option(
     State(state): State<Arc<AppState>>,
     Path(hostname): Path<String>,
@@ -215,16 +258,20 @@ pub async fn host_remove_option(
         state: EventState::Run,
         step: format!("Remove Option from Host '{}'", hostname),
     });
+
     state.db.host_remove_option(&hostname, payload).await.map_err(|_| ApiError::InternalError)?;
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Removed Option from Host '{}'", hostname),
     });
+
     Ok(Json(json!({
         "status": "success",
         "hostname": hostname,
     })))
 }
+
 pub async fn get_host_source(
     State(state): State<Arc<AppState>>,
     Path((name, field)): Path<(String, HostsSourceFields)>,
@@ -232,6 +279,7 @@ pub async fn get_host_source(
     let source_host = HostsResponse::try_from(
         state.db.get_host(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?,
     )?;
+
     let source = match field {
         HostsSourceFields::Profiles => source_host.profiles,
         HostsSourceFields::Hardware => source_host.hardware,
@@ -239,22 +287,26 @@ pub async fn get_host_source(
         HostsSourceFields::Config => source_host.config,
         HostsSourceFields::Imports => source_host.imports,
     };
+
     Ok(Json(json!({
         "source": source,
         "hash": source_host.hash,
     })))
 }
+
 pub async fn put_host_source(
     State(state): State<Arc<AppState>>,
     Path((name, field)): Path<(String, HostsSourceFields)>,
     Json(payload): Json<HostsRequest>,
 ) -> Result<Json<Value>, ApiError> {
     let source = state.db.get_host(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+
     let edited_config = payload
         .source
         .into_nix()
         .map_err(|err| ApiError::Unprocessable(err.to_string()))?
         .ok_or_else(|| ApiError::Unprocessable("Der Host ist leer.".into()))?;
+
     let edited_host = match field {
         HostsSourceFields::Profiles => CreateHost {
             hostname: name,
@@ -312,25 +364,34 @@ pub async fn put_host_source(
             imports: vec![serde_json::json!(edited_config)].into(),
         },
     };
+
     let hash = state
         .db
         .save_host_hash(source.id, payload.hash.as_deref(), &edited_host)
         .await
         .map_err(|_| ApiError::InternalError)?
         .ok_or(ApiError::Conflict)?;
+
     Ok(Json(json!({
         "status": "success",
         "hash": hash,
     })))
 }
+
 #[cfg(test)]
+
 mod tests {
+
     use super::*;
     use crate::test_helper::tests_utils::test_state;
+
     #[tokio::test]
+
     async fn test_api_hosts_crud() {
         let state = test_state().await;
+
         let app_state = State(state.clone());
+
         let payload = Json(xanterella_core::prolyxena::CreateHost {
             hostname: "api-host".to_string(),
             ip: "10.0.0.1".to_string(),
@@ -342,43 +403,71 @@ mod tests {
             config: vec![],
             imports: vec![],
         });
+
         let res_create = create_host(app_state.clone(), payload).await;
+
         assert!(res_create.is_ok());
+
         let list = list_hosts(app_state.clone()).await.unwrap();
+
         assert_eq!(list.len, 1);
+
         assert_eq!(list.hosts[0].hostname, "api-host");
+
         let check = check_host(app_state.clone(), Path("api-host".to_string())).await.unwrap();
+
         assert_eq!(check.hostname, "api-host");
+
         let _ = host_add_profile(app_state.clone(), Path("api-host".to_string()), Json(json!({"Str": "test"}))).await;
+
         let check_prof = check_host(app_state.clone(), Path("api-host".to_string())).await.unwrap();
+
         assert_eq!(check_prof.profiles.0.len(), 1);
+
         let _ =
             host_remove_profile(app_state.clone(), Path("api-host".to_string()), Json(json!({"Str": "test"}))).await;
+
         let check_prof_rm = check_host(app_state.clone(), Path("api-host".to_string())).await.unwrap();
+
         assert!(check_prof_rm.profiles.0.is_empty());
+
         let _ =
             host_add_option(app_state.clone(), Path("api-host".to_string()), Json(json!({"enabled": {"Bool": true}})))
                 .await;
+
         let check_opt = check_host(app_state.clone(), Path("api-host".to_string())).await.unwrap();
+
         assert_eq!(check_opt.options.0.len(), 1);
+
         let _ = host_remove_option(
             app_state.clone(),
             Path("api-host".to_string()),
             Json(json!({"enabled": {"Bool": true}})),
         )
         .await;
+
         let check_opt_rm = check_host(app_state.clone(), Path("api-host".to_string())).await.unwrap();
+
         assert!(check_opt_rm.options.0.is_empty());
+
         let res_del = delete_host(app_state.clone(), Path("api-host".to_string())).await;
+
         assert!(res_del.is_ok());
+
         let not_found = check_host(app_state.clone(), Path("api-host".to_string())).await;
+
         assert!(matches!(not_found, Err(ApiError::NotFound)));
     }
+
     #[tokio::test]
+
     async fn test_host_response_dto_fallbacks() {
         let tagged_val = json!({"Bool": true});
+
         let naked_map = json!({"enable": {"Bool": true}});
+
         let invalid_val = json!("unparsable_nonsense");
+
         let db_host = DBHost {
             hash: None,
             id: 1,
@@ -392,14 +481,23 @@ mod tests {
             config: sqlx::types::Json(vec![]),
             imports: sqlx::types::Json(vec![]),
         };
+
         let mut invalid_host = db_host.clone();
+
         invalid_host.options.0.push(invalid_val);
+
         assert!(matches!(HostsResponse::try_from(invalid_host), Err(ApiError::Unprocessable(_))));
+
         let response = HostsResponse::try_from(db_host).unwrap();
+
         assert_eq!(response.profiles.trim(), "true");
+
         assert!(response.hardware.contains("enable"));
+
         assert!(response.hardware.contains("true"));
+
         assert!(response.hardware.contains('='));
+
         assert!(response.hardware.contains(';'));
     }
 }

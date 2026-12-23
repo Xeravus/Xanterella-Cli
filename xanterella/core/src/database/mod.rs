@@ -6,28 +6,41 @@ pub mod packages;
 pub mod profiles;
 pub mod raw;
 pub mod templates;
+
 use crate::database::db::Database;
+
 fn validated_hash<T: serde::Serialize + crate::prolyxena::CheckValidity>(value: &T) -> Result<String, db::DBError> {
     value.check_nix().map_err(db::DBError::Invalid)?;
+
     let bytes = serde_json::to_vec(value).map_err(|e| sqlx::Error::Encode(Box::new(e)))?;
+
     Ok(crate::hashing::content_hash(&bytes))
 }
+
 #[cfg(test)]
+
 mod tests_utils {
+
     use sqlx::sqlite::SqlitePoolOptions;
 
     use super::*;
+
     pub async fn setup_test_db() -> Database {
         let pool =
             SqlitePoolOptions::new().connect("sqlite::memory:").await.expect("Konnte In-Memory-DB nicht erstellen");
+
         sqlx::migrate!("../migrations").run(&pool).await.expect("Migration fehlgeschlagen");
+
         Database {
             pool,
         }
     }
 }
+
 #[cfg(test)]
+
 mod save_hash_tests {
+
     use serde_json::json;
 
     use super::tests_utils::setup_test_db;
@@ -35,9 +48,12 @@ mod save_hash_tests {
         hashing::content_hash,
         prolyxena::{CreateHost, CreateModul, CreatePackage, CreateProfile, CreateTemplate},
     };
+
     #[tokio::test]
+
     async fn save_hash_updates_only_the_expected_revision() {
         let db = setup_test_db().await;
+
         macro_rules! check_save {
             ($ty:ty, $add:ident, $get:ident, $save:ident, $field:ident, $input:expr) => {{
                 let mut input: $ty = serde_json::from_value($input).unwrap();
@@ -54,6 +70,7 @@ mod save_hash_tests {
                 assert_eq!(saved.$field.0, vec![json!({"Bool": true})]);
             }};
         }
+
         check_save!(
             CreateHost,
             add_host,
@@ -65,6 +82,7 @@ mod save_hash_tests {
                 "profiles":[], "hardware":[], "options":[], "config":[], "imports":[]
             })
         );
+
         check_save!(
             CreateModul,
             add_modul,
@@ -75,6 +93,7 @@ mod save_hash_tests {
                 "name":"example", "desc":"description", "category":"apps", "config":[], "options":[]
             })
         );
+
         check_save!(
             CreateProfile,
             add_profile,
@@ -85,6 +104,7 @@ mod save_hash_tests {
                 "name":"example", "dir":"apps", "options":[]
             })
         );
+
         check_save!(
             CreatePackage,
             add_package,
@@ -95,6 +115,7 @@ mod save_hash_tests {
                 "name":"example", "url":"path:./example", "flake":true, "follows":[]
             })
         );
+
         check_save!(
             CreateTemplate,
             add_template,

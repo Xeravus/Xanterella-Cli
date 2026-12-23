@@ -5,6 +5,7 @@ pub mod deploy;
 pub mod generate;
 pub mod settings;
 pub mod test_helper;
+
 use std::sync::Arc;
 
 use axum::{Json, http::StatusCode, response::IntoResponse};
@@ -19,6 +20,7 @@ use xanterella_core::{
 };
 
 use crate::app::*;
+
 pub struct AppState {
     pub xanterella: Xanterella<RealCommandRunner>,
     pub tx: broadcast::Sender<EventFormat>,
@@ -27,8 +29,10 @@ pub struct AppState {
     pub lock: Arc<Mutex<()>>,
     pub settings: RwLock<AppSettings>,
 }
+
 #[allow(unused)]
 #[derive(Debug)]
+
 pub enum ApiError {
     NotFound,
     InvalidInput(String),
@@ -36,6 +40,7 @@ pub enum ApiError {
     Conflict,
     Unprocessable(String),
 }
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> axum::response::Response {
         let (status, error_msg) = match self {
@@ -45,24 +50,33 @@ impl IntoResponse for ApiError {
             ApiError::Conflict => (StatusCode::CONFLICT, "Conflict".to_string()),
             ApiError::Unprocessable(err) => (StatusCode::UNPROCESSABLE_ENTITY, format!("Unprocessable Input: {}", err)),
         };
+
         let body = Json(json!({
             "error": error_msg,
         }));
+
         (status, body).into_response()
     }
 }
+
 #[tokio::main]
+
 async fn main() {
     let (tx, _rx) = broadcast::channel::<EventFormat>(100);
+
     let (mut xanterella, config) = Xanterella::init(RealCommandRunner, Device::Server);
+
     xanterella.set_sender(tx.clone());
+
     let db = Database::init(&xanterella.paths.database_url)
         .await
         .expect("Init-Fehler: Datenkbank konnte nicht initialisiert werden");
+
     #[cfg(feature = "dev")]
     {
         xanterella.get_templates().expect("Templates beim Serverstart prüfen");
     }
+
     let state = Arc::new(AppState {
         xanterella,
         tx,
@@ -71,12 +85,18 @@ async fn main() {
         lock: Arc::new(Mutex::new(())),
         settings: RwLock::new(AppSettings::default()),
     });
+
     let app = create_app(state);
+
     let ip = format!("{}:{}", config.ip, config.port);
+
     let listener = tokio::net::TcpListener::bind(&ip).await.expect("Failed to bind Tcp Listener");
+
     println!("Server running on http://{}", ip);
+
     axum::serve(listener, app).await.expect("Failed to start Server");
 }
+
 #[cfg(test)]
 #[path = "../tests/support/router.rs"]
 mod router_integration;
