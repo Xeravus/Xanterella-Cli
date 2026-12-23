@@ -7,7 +7,6 @@ use xanterella_core::{
 };
 
 use crate::get_url;
-
 #[derive(Debug, Error)]
 pub enum SettingsError {
     #[error("Request-Fehler: Request fehlgeschlagen: {source}")]
@@ -16,7 +15,6 @@ pub enum SettingsError {
         source: reqwest::Error,
     },
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), SettingsError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -42,7 +40,6 @@ pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), S
     let value = response.json::<SettingValue>().await.map_err(|source| SettingsError::Request {
         source,
     })?;
-
     match value {
         SettingValue::FlakeCheck(NixChecking::True) => println!("Flake-Check active"),
         SettingValue::FlakeCheck(NixChecking::False) => println!("Flake-Check deactive"),
@@ -51,7 +48,6 @@ pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), S
     }
     Ok(())
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<(), SettingsError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -71,8 +67,6 @@ pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<
         .map_err(|source| SettingsError::Request {
             source,
         })?;
-
     println!("Setting Changed");
-
     Ok(())
 }

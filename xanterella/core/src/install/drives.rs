@@ -1,10 +1,8 @@
 use crate::{Events, EventsFailed, User, XanterellaInstall, xanterella::CommandRunner};
-
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
 pub struct StorageDrives {
     pub blockdevices: Vec<BlockDevice>,
 }
-
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
 pub struct BlockDevice {
     pub name: String,
@@ -13,7 +11,6 @@ pub struct BlockDevice {
     #[serde(rename = "type")]
     pub device_type: String,
 }
-
 impl<C: CommandRunner> XanterellaInstall<C> {
     pub fn sort_drives(&mut self, drives: StorageDrives) -> StorageDrives {
         let mut drives = drives;
@@ -24,12 +21,10 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         });
         drives
     }
-
     pub fn get_drive_size(&self, size: &str) -> u64 {
         let size = size.trim().to_uppercase();
         let mut multiplier: f64 = 1.0;
         let mut num_str = size.as_str();
-
         if size.ends_with('T') {
             multiplier = 1024.0 * 1024.0 * 1024.0 * 1024.0;
             num_str = &size[..size.len() - 1];
@@ -43,15 +38,11 @@ impl<C: CommandRunner> XanterellaInstall<C> {
             multiplier = 1024.0;
             num_str = &size[..size.len() - 1];
         };
-
         let val: f64 = num_str.parse().unwrap_or(0.0);
-
         (val * multiplier) as u64
     }
-
     pub fn get_drives(&mut self) -> Result<StorageDrives, EventsFailed> {
         self.xanterella.log_event(Events::RunGetDrives);
-
         let parsed_drives = if !&self.ip.contains("127.0.0.1") {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push("lsblk --json".to_string());
@@ -59,7 +50,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 let mut ssh_args = self.get_sshstring(User::Cato);
                 ssh_args.push("lsblk --json".to_string());
@@ -67,7 +57,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                     .xanterella
                     .execute("ssh", &ssh_args, "")
                     .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
                 if !cmd_again.status.success() {
                     return Err(EventsFailed::GetDrives(String::from_utf8_lossy(&cmd.stderr).to_string()));
                 } else {
@@ -83,28 +72,22 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("lsblk", &["--json"], "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::Lsblk(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
-
             serde_json::from_slice::<StorageDrives>(&cmd.stdout)
                 .map_err(|err| EventsFailed::SerdeJson(err.to_string()))?
         };
-
         self.xanterella.log_event(Events::OkGetDrives);
         Ok(parsed_drives)
     }
-
     pub fn get_part_name(&mut self, part: i8) -> String {
         let drive = format!("/dev/{}", self.drive.clone());
         let p_suffix = if drive.contains("nvme") || drive.contains("mmclblk") { "p" } else { "" };
         format!("{}{}{}", drive, p_suffix, part)
     }
-
     pub fn part_efi(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunPartEfi);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push(format!(
@@ -115,19 +98,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::PartEfi(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkPartEfi);
         Ok(())
     }
-
     pub fn part_root(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunPartRoot);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push(format!("parted -s /dev/{} mkpart disk-main-root extr 512MiB 100%", self.drive));
@@ -135,19 +114,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::PartRoot(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkPartRoot);
         Ok(())
     }
-
     pub fn format_efi(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunFormatEfi);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push(format!("mkfs.fat {} -F 32 -n boot", self.get_part_name(1)));
@@ -155,19 +130,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::FormatEfi(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkFormatEfi);
         Ok(())
     }
-
     pub fn format_root(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunFormatRoot);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push(format!("mkfs.ext4 {} -L nixos", self.get_part_name(2)));
@@ -175,19 +146,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::FormatRoot(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkFormatRoot);
         Ok(())
     }
-
     pub fn create_boot_dir(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunCreateBootDir);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push("mkdir -p /mnt/boot".to_string());
@@ -195,19 +162,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::CreateBootDir(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkCreateBootDir);
         Ok(())
     }
-
     pub fn mount_boot(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunMountBoot);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push(format!("mount {} /mnt/boot", self.get_part_name(1)));
@@ -215,19 +178,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::MountBoot(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkMountBoot);
         Ok(())
     }
-
     pub fn mount_root(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunMountRoot);
-
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
             ssh_args.push(format!("mount {} /mnt", self.get_part_name(2)));
@@ -235,17 +194,14 @@ impl<C: CommandRunner> XanterellaInstall<C> {
                 .xanterella
                 .execute("ssh", &ssh_args, "")
                 .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
-
             if !cmd.status.success() {
                 return Err(EventsFailed::MountRoot(String::from_utf8_lossy(&cmd.stderr).to_string()));
             };
         };
-
         self.xanterella.log_event(Events::OkMountRoot);
         Ok(())
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,7 +209,6 @@ mod tests {
         test_helpers::{mock_app, mock_ok},
         xanterella::MockCommandRunner,
     };
-
     #[test]
     fn test_get_drive_size() {
         let install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
@@ -267,7 +222,6 @@ mod tests {
         assert_eq!(install.get_drive_size("invalid"), 0);
         assert_eq!(install.get_drive_size("G"), 0);
     }
-
     #[test]
     fn test_sort_drives() {
         let mut install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
@@ -295,16 +249,13 @@ mod tests {
                 },
             ],
         };
-
         let sorted = install.sort_drives(drives);
         let names: Vec<&str> = sorted.blockdevices.iter().map(|d| d.name.as_str()).collect();
         assert_eq!(names, vec!["nvme0n1", "sdb", "sda", "sdc"]);
     }
-
     #[test]
     fn test_mock_part_efi() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -320,7 +271,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
@@ -328,11 +278,9 @@ mod tests {
         let result = xanterellainstall.part_efi();
         assert!(result.is_ok());
     }
-
     #[test]
     fn test_mock_part_root() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -348,7 +296,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
@@ -356,11 +303,9 @@ mod tests {
         let result = xanterellainstall.part_root();
         assert!(result.is_ok());
     }
-
     #[test]
     fn test_mock_format_efi() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -376,7 +321,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
@@ -384,11 +328,9 @@ mod tests {
         let result = xanterellainstall.format_efi();
         assert!(result.is_ok());
     }
-
     #[test]
     fn test_mock_format_root() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -404,7 +346,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
@@ -412,11 +353,9 @@ mod tests {
         let result = xanterellainstall.format_root();
         assert!(result.is_ok());
     }
-
     #[test]
     fn test_mock_create_boot_dir() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -432,7 +371,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
@@ -440,11 +378,9 @@ mod tests {
         let result = xanterellainstall.create_boot_dir();
         assert!(result.is_ok());
     }
-
     #[test]
     fn test_mock_mount_boot() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -460,7 +396,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");
@@ -468,11 +403,9 @@ mod tests {
         let result = xanterellainstall.mount_boot();
         assert!(result.is_ok());
     }
-
     #[test]
     fn test_mock_mount_root() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| {
                 program == "ssh"
@@ -488,7 +421,6 @@ mod tests {
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
-
         let xanterella = mock_app(mock);
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
         xanterellainstall.set_ip("127.0.0.1");

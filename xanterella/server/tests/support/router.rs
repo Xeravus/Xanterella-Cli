@@ -2,7 +2,6 @@
 mod flake;
 #[path = "../../../tests/support/mod.rs"]
 mod support;
-
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -12,7 +11,6 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use crate::{app::create_app, test_helper::tests_utils::test_state};
-
 async fn request(router: &Router, method: Method, path: &str, payload: Option<Value>, status: StatusCode) -> Value {
     let mut request = Request::builder().method(method).uri(path);
     let body = match payload {
@@ -27,7 +25,6 @@ async fn request(router: &Router, method: Method, path: &str, payload: Option<Va
     let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
     serde_json::from_slice(&bytes).unwrap()
 }
-
 #[tokio::test]
 async fn extracts_flake_into_sqlite_and_clears_all_resources() {
     let dir = support::TestDir::new();
@@ -52,7 +49,6 @@ async fn extracts_flake_into_sqlite_and_clears_all_resources() {
         assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await["len"], 0);
     }
 }
-
 #[tokio::test]
 async fn raw_files_round_trip_preserves_bytes_and_masks_binary_list_content() {
     let router = create_app(test_state().await);
@@ -70,7 +66,6 @@ async fn raw_files_round_trip_preserves_bytes_and_masks_binary_list_content() {
         assert_eq!(error["error"], "Data not found");
     }
 }
-
 #[tokio::test]
 async fn templates_round_trip_through_router_and_database() {
     let router = create_app(test_state().await);
@@ -85,20 +80,17 @@ async fn templates_round_trip_through_router_and_database() {
         request(&router, method, "/templates/packages", None, StatusCode::NOT_FOUND).await;
     }
 }
-
 #[tokio::test]
 async fn nix_check_settings_round_trip_through_the_router() {
     let router = create_app(test_state().await);
     let path = "/settings?setting=flake-check";
     assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, json!({"flake-check":"True"}));
-
     for mode in [json!("False"), json!({"PauseFor":1}), json!({"PauseFor":255}), json!("True")] {
         let value = json!({"flake-check": mode});
         request(&router, Method::POST, "/settings", Some(json!({"setting":value})), StatusCode::OK).await;
         assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, value);
     }
 }
-
 #[tokio::test]
 async fn zero_pause_is_rejected_without_changing_the_previous_setting() {
     let router = create_app(test_state().await);
@@ -108,7 +100,6 @@ async fn zero_pause_is_rejected_without_changing_the_previous_setting() {
     request(&router, Method::POST, "/settings", Some(invalid), StatusCode::BAD_REQUEST).await;
     assert_eq!(request(&router, Method::GET, "/settings?setting=flake-check", None, StatusCode::OK).await, value);
 }
-
 #[tokio::test]
 async fn git_provider_is_read_only() {
     let router = create_app(test_state().await);
@@ -119,7 +110,6 @@ async fn git_provider_is_read_only() {
     request(&router, Method::POST, "/settings", Some(change), StatusCode::NOT_FOUND).await;
     assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, original);
 }
-
 #[tokio::test]
 async fn template_editor_preserves_source_on_conflicts_and_parse_errors() {
     let router = create_app(test_state().await);
@@ -140,7 +130,6 @@ async fn template_editor_preserves_source_on_conflicts_and_parse_errors() {
     let next = json!({"source":"true","hash":saved["hash"]});
     request(&router, Method::PUT, path, Some(next), StatusCode::OK).await;
 }
-
 #[tokio::test]
 async fn inventory_editor_round_trips_each_source_field() {
     let dir = support::TestDir::new();
@@ -149,14 +138,20 @@ async fn inventory_editor_round_trips_each_source_field() {
     state.config.write().await.config_directory = dir.path().display().to_string();
     let router = create_app(state);
     request(&router, Method::GET, "/extract", None, StatusCode::OK).await;
-
     for (i, path) in [
-        "/hosts/worker/source/config", "/hosts/worker/source/hardware",
-        "/hosts/worker/source/imports", "/hosts/worker/source/options",
-        "/hosts/worker/source/profiles", "/modules/editor/source/config",
-        "/modules/editor/source/options", "/profiles/worker/source/options",
+        "/hosts/worker/source/config",
+        "/hosts/worker/source/hardware",
+        "/hosts/worker/source/imports",
+        "/hosts/worker/source/options",
+        "/hosts/worker/source/profiles",
+        "/modules/editor/source/config",
+        "/modules/editor/source/options",
+        "/profiles/worker/source/options",
         "/packages/nixpkgs/source",
-    ].iter().enumerate() {
+    ]
+    .iter()
+    .enumerate()
+    {
         let initial = request(&router, Method::GET, path, None, StatusCode::OK).await;
         let key = format!("input{i}");
         let draft = format!("{{ {key}.follows = \"nixpkgs\"; }}");

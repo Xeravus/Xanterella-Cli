@@ -2,16 +2,13 @@ use std::process::{Command, Output};
 
 use mockito::{Matcher, Server};
 use serde_json::json;
-
 fn cli(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_xanterella-cli")).args(args).output().unwrap()
 }
-
 fn assert_failure(output: &Output, args: &[&str]) {
     assert_eq!(output.status.code(), Some(1), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
     assert!(!output.stderr.is_empty(), "{args:?} should report its error");
 }
-
 #[test]
 fn http_errors_reach_main_for_server_commands() {
     let mut server = Server::new();
@@ -32,7 +29,6 @@ fn http_errors_reach_main_for_server_commands() {
         assert_failure(&output, args);
     }
 }
-
 #[test]
 fn settings_show_propagates_decode_errors_and_change_propagates_http_errors() {
     let mut server = Server::new();
@@ -59,7 +55,6 @@ fn settings_show_propagates_decode_errors_and_change_propagates_http_errors() {
         assert!(output.stdout.is_empty());
     }
 }
-
 #[test]
 fn generations_show_returns_success_only_for_decodable_data() {
     let mut server = Server::new();
@@ -74,7 +69,6 @@ fn generations_show_returns_success_only_for_decodable_data() {
     let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(document["generations"], rows);
     valid.remove();
-
     let invalid = server.mock("GET", "/generations/list").with_body("{}").create();
     let output = cli(&args);
     invalid.assert();

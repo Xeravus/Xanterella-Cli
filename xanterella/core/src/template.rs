@@ -4,12 +4,10 @@ use std::{
 };
 
 use crate::{EventsFailed, Xanterella, xanterella::CommandRunner};
-
 pub struct TemplateBlocks {
     pub start: String,
     pub ending: String,
 }
-
 impl TemplateBlocks {
     pub(crate) fn serialize<T: AsRef<str>>(input: T) -> Option<Self> {
         input.as_ref().split_once("=== Xanterella ===").map(|(start, ending)| Self {
@@ -18,7 +16,6 @@ impl TemplateBlocks {
         })
     }
 }
-
 impl<C: CommandRunner> Xanterella<C> {
     pub fn get_templates(&self) -> Result<(TemplateBlocks, TemplateBlocks), EventsFailed> {
         let dir: PathBuf = match self.paths.template_dir {
@@ -27,7 +24,6 @@ impl<C: CommandRunner> Xanterella<C> {
         };
         let hosts_path = dir.join("hosts");
         let colmena_path = dir.join("colmena_hosts");
-
         let hosts_content = match read_to_string(&hosts_path) {
             Ok(h) => h,
             Err(_) => {
@@ -50,7 +46,6 @@ impl<C: CommandRunner> Xanterella<C> {
                 colmena_string
             }
         };
-
         let hosts = match TemplateBlocks::serialize(hosts_content) {
             Some(h) => h,
             None => return Err(EventsFailed::Template),

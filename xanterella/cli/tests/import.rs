@@ -2,11 +2,9 @@
 mod flake;
 #[path = "../../tests/support/mod.rs"]
 mod support;
-
 use mockito::{Matcher, Server};
 use serde_json::json;
 use xanterella_cli::execute::execute_extract;
-
 #[tokio::test]
 async fn imports_each_resource_from_a_real_flake() {
     let dir = support::TestDir::new();
@@ -38,11 +36,9 @@ async fn imports_each_resource_from_a_real_flake() {
         request.assert_async().await;
     }
 }
-
 #[tokio::test]
 async fn import_uses_config_when_flake_and_url_are_omitted() {
     use xanterella_core::config::{AppConfig, AppPaths};
-
     let dir = support::TestDir::new();
     flake::write_flake(dir.path());
     let mut server = Server::new_async().await;
@@ -65,7 +61,6 @@ async fn import_uses_config_when_flake_and_url_are_omitted() {
     }
     .save(&paths)
     .unwrap();
-
     let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_xanterella-cli"))
         .args(["add", "--hosts"])
         .env("XANTERELLA_CONFIG", &paths.config_file)

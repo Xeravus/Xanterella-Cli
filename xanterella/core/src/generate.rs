@@ -16,14 +16,13 @@ use crate::{
     database::db::{DBHost, DBModul, DBPackage, DBProfile, DBRaw, DBTemplate},
     xanterella::CommandRunner,
 };
-
 pub trait NixValuesExtract {
     fn format_nix_values(&self) -> Result<String, String>;
 }
-
 impl NixValuesExtract for [serde_json::Value] {
     fn format_nix_values(&self) -> Result<String, String> {
-        Ok(self.iter()
+        Ok(self
+            .iter()
             .map(|val| {
                 if let Ok(nix_ast) = serde_json::from_value::<NixValue>(val.clone()) {
                     return Ok(nix_ast.format_nix(0));
@@ -37,7 +36,6 @@ impl NixValuesExtract for [serde_json::Value] {
             .join("\n"))
     }
 }
-
 #[derive(Debug, Error)]
 pub enum GenerateError {
     #[error("DB-Fehler: Database request fehlgeschlagen: {0}")]
@@ -53,11 +51,12 @@ pub enum GenerateError {
     Generation { file: String, e: String },
 
     #[error("Serializierungs-Fehler: Konnte JSON nicht in Nix parsen: {e}")]
-    Serialize {  e: String },
+    Serialize { e: String },
 }
-
 pub async fn generate_hosts<C: CommandRunner>(
-    xanterella: &Xanterella<C>, prolyxena: &mut FsData, hosts: Vec<DBHost>,
+    xanterella: &Xanterella<C>,
+    prolyxena: &mut FsData,
+    hosts: Vec<DBHost>,
 ) -> Result<Vec<String>, GenerateError> {
     let mut temp = String::with_capacity(64);
     let mut hosts_to_generate = Vec::new();
@@ -66,27 +65,40 @@ pub async fn generate_hosts<C: CommandRunner>(
     })?;
     let mut hosts_string = hosts_template.start;
     let mut colmena_string = colmena_template.start;
-
     for data in hosts {
-        let imports = data.imports.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?;
+        let imports = data.imports.0.format_nix_values().map_err(|err| GenerateError::Serialize {
+            e: format!("{:#?}", err),
+        })?;
         temp.clear();
         write!(&mut temp, "hosts/{}/configuration.nix", data.hostname).map_err(|e| GenerateError::Write {
             e: e.to_string(),
         })?;
-        prolyxena.generate_file(&temp, data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
-            file: temp.clone(),
-            e: e.to_string(),
-        })?;
-
+        prolyxena
+            .generate_file(
+                &temp,
+                data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize {
+                    e: format!("{:#?}", err),
+                })?,
+            )
+            .map_err(|e| GenerateError::Generation {
+                file: temp.clone(),
+                e: e.to_string(),
+            })?;
         temp.clear();
         write!(&mut temp, "hosts/{}/hardware-configuration.nix", data.hostname).map_err(|e| GenerateError::Write {
             e: e.to_string(),
         })?;
-        prolyxena.generate_file(&temp, data.hardware.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
-            file: temp.clone(),
-            e: e.to_string(),
-        })?;
-
+        prolyxena
+            .generate_file(
+                &temp,
+                data.hardware.0.format_nix_values().map_err(|err| GenerateError::Serialize {
+                    e: format!("{:#?}", err),
+                })?,
+            )
+            .map_err(|e| GenerateError::Generation {
+                file: temp.clone(),
+                e: e.to_string(),
+            })?;
         temp.clear();
         if data.remote_deploy {
             write!(&mut temp, "{} = {{ deployment = {{ targetHost = null; allowLocalDeployment = true; buildOnTarget = true; }}; imports = [ {} ]; }};", data.hostname, imports).map_err(|e| {
@@ -97,40 +109,31 @@ pub async fn generate_hosts<C: CommandRunner>(
             GenerateError::Write { e: e.to_string() }
             })?;
         }
-
         colmena_string.push_str(&temp);
-
         temp.clear();
         write!(&mut temp, "{} = withSystem \"{}\" ({{ pkgs-new, pkgs-unstable, pkgs-bleeding}}: inputs.nixpkgs.lib.nixosSystem {{ system = \"{}\"; specialArgs = {{ inputs = inputs; pkgs-new = pkgs-new; pkgs-unstable = pkgs-unstable; pkgs-bleeding = pkgs-bleeding; }}; modules = [ {} ]; }});", data.hostname, data.system, data.system, imports).map_err(|e| {
             GenerateError::Write { e: e.to_string() }
         })?;
         hosts_string.push_str(&temp);
-
         hosts_to_generate.push(data.hostname);
     }
-
     colmena_string.push_str(&colmena_template.ending);
     hosts_string.push_str(&hosts_template.ending);
-
     prolyxena.generate_file("flake-modules/colmena-hosts.nix", colmena_string).map_err(|e| {
         GenerateError::Generation {
             file: String::from("colmena-hosts.nix"),
             e: e.to_string(),
         }
     })?;
-
     prolyxena.generate_file("flake-modules/hosts.nix", hosts_string).map_err(|e| GenerateError::Generation {
         file: String::from("hosts.nix"),
         e: e.to_string(),
     })?;
-
     Ok(hosts_to_generate)
 }
-
 pub async fn generate_profiles(prolyxena: &mut FsData, profiles: Vec<DBProfile>) -> Result<Vec<String>, GenerateError> {
     let mut temp = String::with_capacity(64);
     let mut profiles_to_generate = Vec::new();
-
     for data in profiles {
         temp.clear();
         if &data.dir == "base" {
@@ -142,47 +145,53 @@ pub async fn generate_profiles(prolyxena: &mut FsData, profiles: Vec<DBProfile>)
                 e: e.to_string(),
             })?;
         }
-
-        prolyxena.generate_file(&temp, data.options.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
-            file: temp.to_string(),
-            e,
-        })?;
-
+        prolyxena
+            .generate_file(
+                &temp,
+                data.options.0.format_nix_values().map_err(|err| GenerateError::Serialize {
+                    e: format!("{:#?}", err),
+                })?,
+            )
+            .map_err(|e| GenerateError::Generation {
+                file: temp.to_string(),
+                e,
+            })?;
         profiles_to_generate.push(temp.clone());
     }
-
     Ok(profiles_to_generate)
 }
-
 pub async fn generate_modules(prolyxena: &mut FsData, modules: Vec<DBModul>) -> Result<Vec<String>, GenerateError> {
     let mut generated_paths = Vec::with_capacity(modules.len());
     let mut imports_by_category: BTreeMap<String, Vec<String>> = BTreeMap::new();
-
     for data in modules {
         let path = if data.category.is_empty() {
             format!("modules/{}.nix", data.name)
         } else {
             format!("modules/{}/{}.nix", data.category, data.name)
         };
-        prolyxena.generate_file(&path, data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| GenerateError::Generation {
-            file: path.to_string(),
-            e,
-        })?;
+        prolyxena
+            .generate_file(
+                &path,
+                data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize {
+                    e: format!("{:#?}", err),
+                })?,
+            )
+            .map_err(|e| GenerateError::Generation {
+                file: path.to_string(),
+                e,
+            })?;
         generated_paths.push(path);
-
         let imports = imports_by_category.entry(data.category).or_default();
         if !data.name.contains("secrets") {
             imports.push(format!("./{}.nix", data.name));
         }
     }
-
     let mut root_imports = Vec::new();
     for (category, imports) in imports_by_category {
         if category.is_empty() {
             root_imports.extend(imports);
             continue;
         }
-
         let path = format!("modules/{}/default.nix", category);
         let content = format!("{{ imports = [ {} ]; }}", imports.join(" "));
         prolyxena.generate_file(&path, content).map_err(|e| GenerateError::Generation {
@@ -191,7 +200,6 @@ pub async fn generate_modules(prolyxena: &mut FsData, modules: Vec<DBModul>) -> 
         })?;
         root_imports.push(format!("./{}", category));
     }
-
     let content = format!("{{ imports = [ {} ]; }}", root_imports.join(" "));
     prolyxena.generate_file("modules/default.nix", content).map_err(|e| GenerateError::Generation {
         file: "modules/default.nix".to_string(),
@@ -199,30 +207,33 @@ pub async fn generate_modules(prolyxena: &mut FsData, modules: Vec<DBModul>) -> 
     })?;
     Ok(generated_paths)
 }
-
 pub async fn generate_templates(
-    prolyxena: &mut FsData, templates: &mut Vec<DBTemplate>, packages: Vec<DBPackage>,
+    prolyxena: &mut FsData,
+    templates: &mut Vec<DBTemplate>,
+    packages: Vec<DBPackage>,
 ) -> Result<Vec<String>, GenerateError> {
     let mut templates_to_generate = Vec::new();
-
     if let Some(index) = templates.iter().position(|f| *f.name == *"flake.nix") {
         let old_flake = templates.remove(index);
         let new_flake = generate_flake(old_flake, packages).await?;
         templates.insert(index, new_flake);
     }
-
     for data in templates {
-        prolyxena.generate_file(&data.path, data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize { e: format!("{:#?}", err) })?).map_err(|e| {
-            GenerateError::Generation {
+        prolyxena
+            .generate_file(
+                &data.path,
+                data.config.0.format_nix_values().map_err(|err| GenerateError::Serialize {
+                    e: format!("{:#?}", err),
+                })?,
+            )
+            .map_err(|e| GenerateError::Generation {
                 file: data.path.to_string(),
                 e,
-            }
-        })?;
+            })?;
         templates_to_generate.push(data.name.clone());
     }
     Ok(templates_to_generate)
 }
-
 pub async fn generate_flake(mut flake: DBTemplate, pkgs: Vec<DBPackage>) -> Result<DBTemplate, GenerateError> {
     let invalid = |e| GenerateError::Generation {
         file: flake.path.clone(),
@@ -235,13 +246,11 @@ pub async fn generate_flake(mut flake: DBTemplate, pkgs: Vec<DBPackage>) -> Resu
     let NixValue::AttrSet(mut root) = ast else {
         return Err(invalid("Attributset an der Wurzel der Flake erwartet".into()));
     };
-
     let mut inputs = IndexMap::new();
     for package in pkgs {
         let mut fields = IndexMap::new();
         fields.insert("url".into(), NixValue::Str(package.url));
         fields.insert("flake".into(), NixValue::Bool(package.flake));
-
         // The extractor stores the entire nested inputs attribute set as one JSON value.
         let mut follows = package.follows.0.into_iter();
         if let Some(value) = follows.next() {
@@ -254,22 +263,18 @@ pub async fn generate_flake(mut flake: DBTemplate, pkgs: Vec<DBPackage>) -> Resu
         }
         inputs.insert(package.name, NixValue::AttrSet(fields));
     }
-
     // A template can use dotted assignments such as inputs.nixpkgs.url.
     root.retain(|key, _| !key.starts_with("inputs."));
     root.insert("inputs".into(), NixValue::AttrSet(inputs));
     *json = serde_json::to_value(NixValue::AttrSet(root)).map_err(|e| invalid(e.to_string()))?;
     Ok(flake)
 }
-
 pub async fn generate_raw<P: AsRef<Path>>(raw: Vec<DBRaw>, base_dir: P) -> Result<Vec<String>, GenerateError> {
     let mut raws_to_generate = Vec::new();
-
     for i in raw {
         let path = raw_output_path(base_dir.as_ref(), Path::new(&i.path)).map_err(|err| GenerateError::IOError {
             e: format!("{}: {err}", i.path),
         })?;
-
         if let Some(parent) = path.parent()
             && let Err(err) = create_dir_all(parent)
         {
@@ -277,7 +282,6 @@ pub async fn generate_raw<P: AsRef<Path>>(raw: Vec<DBRaw>, base_dir: P) -> Resul
                 e: format!("{}: {err}", parent.display()),
             });
         }
-
         if let Err(err) = fs::write(&path, &i.content) {
             return Err(GenerateError::IOError {
                 e: format!("{}: {err}", path.display()),
@@ -287,10 +291,8 @@ pub async fn generate_raw<P: AsRef<Path>>(raw: Vec<DBRaw>, base_dir: P) -> Resul
     }
     Ok(raws_to_generate)
 }
-
 fn raw_output_path(base: &Path, relative: &Path) -> std::io::Result<PathBuf> {
     use std::{io::ErrorKind, path::Component};
-
     let mut path = base.to_path_buf();
     for component in relative.components() {
         match component {
@@ -311,13 +313,11 @@ fn raw_output_path(base: &Path, relative: &Path) -> std::io::Result<PathBuf> {
     }
     Ok(path)
 }
-
 #[cfg(test)]
 mod module_generation_tests {
     use prolyxena::engine::{core::NixValue, generator::query::SearchContent};
 
     use super::*;
-
     fn assert_imports(tree: &mut FsData, file: &str, paths: &[&str]) {
         let NixValue::AttrSet(attrs) = tree.search_tree(file).unwrap() else {
             panic!("expected an attribute set in {file}");
@@ -325,7 +325,6 @@ mod module_generation_tests {
         let expected = paths.iter().map(|path| NixValue::Path(path.to_string())).collect();
         assert_eq!(attrs.get("imports"), Some(&NixValue::List(expected)), "{file}");
     }
-
     #[tokio::test]
     async fn keeps_module_imports_relative_to_each_default_file() {
         let entries = [
@@ -369,7 +368,6 @@ mod module_generation_tests {
         assert_imports(&mut tree, "modules/desktop/default.nix", &["./audio.nix", "./editor.nix"]);
         assert_imports(&mut tree, "modules/server/mail/default.nix", &["./smtp.nix"]);
     }
-
     #[tokio::test]
     async fn empty_module_list_still_generates_root_default() {
         let mut tree = FsData::new("");
@@ -377,13 +375,11 @@ mod module_generation_tests {
         assert_imports(&mut tree, "modules/default.nix", &[]);
     }
 }
-
 #[cfg(test)]
 mod generation_output_tests {
     use prolyxena::engine::generator::query::{Query, SearchContent};
 
     use super::*;
-
     #[tokio::test]
     async fn colmena_includes_both_deployment_modes() {
         let hosts = [("local", true), ("remote", false)].map(|(name, remote_deploy)| DBHost {
@@ -416,7 +412,6 @@ mod generation_output_tests {
             assert_eq!(colmena.query_exact_mut(&[host, "deployment", "targetHost"]).len(), 1, "{host}");
         }
     }
-
     #[test]
     fn raw_paths_stay_in_private_staging_tree() {
         let dir = tempfile::tempdir().unwrap();
@@ -433,14 +428,12 @@ mod generation_output_tests {
         }
     }
 }
-
 #[cfg(test)]
 mod flake_tests {
     use serde_json::json;
     use sqlx::types::Json;
 
     use super::*;
-
     fn template(config: Vec<serde_json::Value>) -> DBTemplate {
         DBTemplate {
             id: 1,
@@ -450,7 +443,6 @@ mod flake_tests {
             hash: None,
         }
     }
-
     fn package(name: &str, flake: bool, follows: Vec<serde_json::Value>) -> DBPackage {
         DBPackage {
             id: 2,
@@ -461,7 +453,6 @@ mod flake_tests {
             follows: Json(follows),
         }
     }
-
     #[tokio::test]
     async fn replaces_inputs_and_preserves_outputs_and_follows() {
         let outputs = json!({"AttrSet": {}});
@@ -483,7 +474,6 @@ mod flake_tests {
             }})]
         );
     }
-
     #[tokio::test]
     async fn empty_package_list_clears_inputs_and_keeps_unrelated_attributes() {
         let flake = template(vec![json!({"AttrSet": {
@@ -499,7 +489,6 @@ mod flake_tests {
             }})]
         );
     }
-
     #[tokio::test]
     async fn adds_inputs_to_template_without_inputs() {
         let packages = vec![package("stable", true, vec![]), package("source", false, vec![])];
@@ -512,7 +501,6 @@ mod flake_tests {
             }}}})]
         );
     }
-
     #[tokio::test]
     async fn rejects_invalid_template_trees() {
         let tree = json!({"AttrSet": {}});
@@ -530,11 +518,14 @@ mod flake_tests {
             );
         }
     }
-
     #[tokio::test]
     async fn invalid_follows_identifies_the_package() {
         let nested = json!({"AttrSet": {}});
-        for follows in [vec![json!({"unknown": 1})], vec![json!({"Bool": true})], vec![nested.clone(), nested]] {
+        for follows in [
+            vec![json!({"unknown": 1})],
+            vec![json!({"Bool": true})],
+            vec![nested.clone(), nested],
+        ] {
             let flake = template(vec![json!({"AttrSet": {}})]);
             let error = generate_flake(flake, vec![package("broken", true, follows)]).await.unwrap_err();
             assert!(

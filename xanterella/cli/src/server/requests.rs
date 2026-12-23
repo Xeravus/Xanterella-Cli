@@ -7,7 +7,6 @@ use xanterella_core::{
 };
 
 use crate::get_url;
-
 #[derive(Debug, Error)]
 pub enum RequestError {
     #[error("Request-Fehler: Request fehlgeschlagen: {source}")]
@@ -18,7 +17,6 @@ pub enum RequestError {
     #[error("ApiFehler: Aktion konnte nicht ausgeführt werden")]
     ApiError,
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn request_clear(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -42,7 +40,6 @@ pub async fn request_clear(url: Option<&str>) -> Result<(), RequestError> {
         Err(RequestError::ApiError)
     }
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn request_generate(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -66,7 +63,6 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), RequestError> {
         Err(RequestError::ApiError)
     }
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn request_wipe(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -90,7 +86,6 @@ pub async fn request_wipe(url: Option<&str>) -> Result<(), RequestError> {
         Err(RequestError::ApiError)
     }
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn request_check(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -114,7 +109,6 @@ pub async fn request_check(url: Option<&str>) -> Result<(), RequestError> {
         Err(RequestError::ApiError)
     }
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn request_deployment<T: AsRef<str>>(url: Option<&str>, hosts: &[T]) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -131,12 +125,10 @@ pub async fn request_deployment<T: AsRef<str>>(url: Option<&str>, hosts: &[T]) -
         let payload = json!({
             "hosts": hosts_vec
         });
-
         client.post(base_url).json(&payload).send().await.map_err(|source| RequestError::Request {
             source,
         })?
     };
-
     if response.status().is_success() {
         println!("Deployment gestartet");
         Ok(())

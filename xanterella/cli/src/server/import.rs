@@ -5,13 +5,13 @@ use thiserror::Error;
 use xanterella_core::{
     Xanterella,
     hashing::{ImportOutcome, content_hash},
-    prolyxena::{CompareHash, CreateHost, CreateModul, CreateProfile, CreateRaw, CreateTemplate, Nixtractor},
+    prolyxena::{
+        CompareHash, CreateHost, CreateModul, CreatePackage, CreateProfile, CreateRaw, CreateTemplate, Nixtractor,
+    },
     xanterella::{Device, RealCommandRunner},
 };
-use xanterella_core::prolyxena::CreatePackage;
 
 use crate::{get_flake, get_url};
-
 #[derive(Debug, Error)]
 pub enum ImportError {
     #[error("Konnte kein Hash aus den Daten erstellen: {0}")]
@@ -34,18 +34,15 @@ pub enum ImportError {
     #[error("Konnte die Daten nicht richtig für den Import vorbereiten: {e}")]
     Nixtractor { e: String },
 }
-
 pub(crate) enum EndpointType {
     Create,
     Update,
 }
-
 trait ApiSend: Serialize {
     const ENDPOINT: &'static str;
     fn endpoint(endpoint: &EndpointType) -> String;
     fn name(&self) -> &str;
 }
-
 impl ApiSend for CreateHost {
     const ENDPOINT: &'static str = "/hosts";
     fn endpoint(endpoint: &EndpointType) -> String {
@@ -58,7 +55,6 @@ impl ApiSend for CreateHost {
         &self.hostname
     }
 }
-
 impl ApiSend for CreateProfile {
     const ENDPOINT: &'static str = "/profiles";
     fn endpoint(endpoint: &EndpointType) -> String {
@@ -71,7 +67,6 @@ impl ApiSend for CreateProfile {
         &self.name
     }
 }
-
 impl ApiSend for CreateModul {
     const ENDPOINT: &'static str = "/modules";
     fn endpoint(endpoint: &EndpointType) -> String {
@@ -84,7 +79,6 @@ impl ApiSend for CreateModul {
         &self.name
     }
 }
-
 impl ApiSend for CreateTemplate {
     const ENDPOINT: &'static str = "/templates";
     fn endpoint(endpoint: &EndpointType) -> String {
@@ -97,7 +91,6 @@ impl ApiSend for CreateTemplate {
         &self.name
     }
 }
-
 impl ApiSend for CreateRaw {
     const ENDPOINT: &'static str = "/raw";
     fn endpoint(endpoint: &EndpointType) -> String {
@@ -110,7 +103,6 @@ impl ApiSend for CreateRaw {
         &self.name
     }
 }
-
 impl ApiSend for CreatePackage {
     const ENDPOINT: &'static str = "/packages";
     fn endpoint(endpoint: &EndpointType) -> String {
@@ -123,11 +115,18 @@ impl ApiSend for CreatePackage {
         &self.name
     }
 }
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn import(
-    flake: Option<&str>, url: Option<&str>, hosts: &bool, profiles: &bool, modules: &bool, templates: &bool,
-    raw: &bool, packages: &bool, all: &bool, endpoint: EndpointType,
+    flake: Option<&str>,
+    url: Option<&str>,
+    hosts: &bool,
+    profiles: &bool,
+    modules: &bool,
+    templates: &bool,
+    raw: &bool,
+    packages: &bool,
+    all: &bool,
+    endpoint: EndpointType,
 ) -> Result<(), ImportError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let url = get_url(url, &config);
@@ -143,30 +142,24 @@ pub(crate) async fn import(
         if *hosts || *all {
             import_hosts(&flake, &url, &endpoint).await?;
         }
-
         if *profiles || *all {
             import_profiles(&flake, &url, &endpoint).await?;
         }
-
         if *modules || *all {
             import_modules(&flake, &url, &endpoint).await?;
         }
-
         if *templates || *all {
             import_templates(&flake, &url, &endpoint).await?;
         }
-
         if *raw || *all {
             import_raw(&flake, &url, &endpoint).await?;
         }
-        
         if *packages || *all {
             import_packages(&flake, &url, &endpoint).await?;
         }
     }
     Ok(())
 }
-
 pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
@@ -175,7 +168,6 @@ pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType
             e: e.to_string(),
         });
     }
-
     let extractor = Nixtractor::new(&mut prolyxena);
     let hosts = match extractor.await.extract_hosts().await {
         Ok(h) => h,
@@ -197,7 +189,6 @@ pub(crate) async fn import_hosts(flake: &str, url: &str, endpoint: &EndpointType
         }
     }
 }
-
 pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
@@ -206,7 +197,6 @@ pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointT
             e: e.to_string(),
         });
     }
-
     let extractor = Nixtractor::new(&mut prolyxena);
     let profiles = match extractor.await.extract_profiles().await {
         Ok(h) => h,
@@ -228,7 +218,6 @@ pub(crate) async fn import_profiles(flake: &str, url: &str, endpoint: &EndpointT
         }
     }
 }
-
 pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
@@ -237,7 +226,6 @@ pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointTy
             e: e.to_string(),
         });
     }
-
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_modules().await {
         Ok(h) => h,
@@ -259,7 +247,6 @@ pub(crate) async fn import_modules(flake: &str, url: &str, endpoint: &EndpointTy
         }
     }
 }
-
 pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     if let Err(e) = prolyxena.load() {
@@ -268,7 +255,6 @@ pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &Endpoint
             e: e.to_string(),
         });
     }
-
     let extractor = Nixtractor::new(&mut prolyxena);
     let modules = match extractor.await.extract_templates().await {
         Ok(h) => h,
@@ -290,10 +276,8 @@ pub(crate) async fn import_templates(flake: &str, url: &str, endpoint: &Endpoint
         }
     }
 }
-
 pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
-
     let extractor = Nixtractor::new(&mut prolyxena);
     let raw = match extractor.await.extract_raw().await {
         Ok(r) => r,
@@ -315,7 +299,6 @@ pub(crate) async fn import_raw(flake: &str, url: &str, endpoint: &EndpointType) 
         }
     }
 }
-
 pub(crate) async fn import_packages(flake: &str, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     let mut prolyxena = FsData::new(flake);
     prolyxena.set_expand(true);
@@ -325,7 +308,6 @@ pub(crate) async fn import_packages(flake: &str, url: &str, endpoint: &EndpointT
             e: e.to_string(),
         });
     }
-
     let extractor = Nixtractor::new(&mut prolyxena);
     let packages = match extractor.await.extract_packages().await {
         Ok(p) => p,
@@ -347,12 +329,10 @@ pub(crate) async fn import_packages(flake: &str, url: &str, endpoint: &EndpointT
         }
     }
 }
-
 async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointType) -> Result<(), ImportError> {
     if data.is_empty() {
         return Ok(());
     }
-
     match endpoint {
         EndpointType::Create => {
             let client = Client::new();
@@ -363,7 +343,6 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
                     name: i.name().to_string(),
                     source,
                 })?;
-
                 let status = response.status();
                 if !status.is_success() {
                     let body = response.text().await.map_err(|source| ImportError::Request {
@@ -397,7 +376,6 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
                         source,
                     })?;
                 let status = response.status();
-
                 if !status.is_success() {
                     let body = response.text().await.map_err(|source| ImportError::Request {
                         endpunkt: hash_url.clone(),
@@ -411,7 +389,6 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
                         body,
                     });
                 }
-
                 match response.json::<ImportOutcome>().await.map_err(|source| ImportError::Request {
                     endpunkt: hash_url.clone(),
                     name: i.name().to_string(),
@@ -422,7 +399,6 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
                     ImportOutcome::Unchanged => {}
                 }
             }
-
             for i in to_send_data {
                 let response = client.post(&full_url).json(&i).send().await.map_err(|source| ImportError::Request {
                     endpunkt: hash_url.clone(),
@@ -430,7 +406,6 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
                     source,
                 })?;
                 let status = response.status();
-
                 if !status.is_success() {
                     let body = response.text().await.map_err(|source| ImportError::Request {
                         endpunkt: hash_url.clone(),
@@ -449,16 +424,13 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
     }
     Ok(())
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[tokio::test]
     async fn update_uploads_only_created_or_changed_items() {
         use mockito::{Matcher, Server};
         use serde_json::json;
-
         let mut server = Server::new_async().await;
         for (outcome, uploads) in [("Created", 1), ("Updated", 1), ("Unchanged", 0)] {
             let item = CreateRaw {
@@ -485,11 +457,9 @@ mod tests {
             upload.assert_async().await;
         }
     }
-
     #[tokio::test]
     async fn test_send_to_api_no_data() {
         let result = send_to_api::<CreateHost>(Vec::new(), "127.0.0.1", &EndpointType::Update);
-
         assert!(result.await.is_ok());
     }
 }

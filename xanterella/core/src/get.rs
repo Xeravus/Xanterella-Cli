@@ -1,23 +1,19 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{EventsFailed, Xanterella, xanterella::CommandRunner};
-
 pub enum User {
     Root,
     Cato,
 }
-
 pub enum Paths {
     Nixconf,
     Config,
 }
-
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
 pub struct Taildevices {
     #[serde(rename = "Peer")]
     pub devices: HashMap<String, DeviceInfo>,
 }
-
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
 pub struct DeviceInfo {
     #[serde(rename = "HostName")]
@@ -27,7 +23,6 @@ pub struct DeviceInfo {
     #[serde(rename = "OS")]
     pub os: String,
 }
-
 impl<C: CommandRunner> Xanterella<C> {
     pub fn get_taildevices(&self) -> Result<Taildevices, EventsFailed> {
         let cmd = self
@@ -38,9 +33,10 @@ impl<C: CommandRunner> Xanterella<C> {
         }
         serde_json::from_slice::<Taildevices>(&cmd.stdout).map_err(|err| EventsFailed::SerdeJson(err.to_string()))
     }
-
     pub fn get_taildevices_specific(
-        devices: Taildevices, name: &str, active_installs: &HashSet<String>,
+        devices: Taildevices,
+        name: &str,
+        active_installs: &HashSet<String>,
     ) -> Vec<String> {
         let mut ips: Vec<String> = vec![];
         for (_nodekey, device) in devices.devices {
@@ -54,7 +50,6 @@ impl<C: CommandRunner> Xanterella<C> {
         ips
     }
 }
-
 #[cfg(test)]
 mod tests {
     use std::{
@@ -64,11 +59,9 @@ mod tests {
 
     use super::*;
     use crate::{test_helpers::mock_app, xanterella::MockCommandRunner};
-
     #[test]
     fn test_mock_get_taildevices() {
         let mut mock = MockCommandRunner::new();
-
         mock.expect_run_cmd()
             .withf(|program, args, _dir| program == "tailscale" && args == ["status", "--json"])
             .times(1)
@@ -79,11 +72,9 @@ mod tests {
                     stderr: Vec::new(),
                 })
             });
-
         let result = mock_app(mock).get_taildevices().unwrap();
         assert!(result.devices.is_empty());
     }
-
     #[test]
     fn failed_tailscale_command_reports_stderr() {
         let mut mock = MockCommandRunner::new();
@@ -91,7 +82,6 @@ mod tests {
         let result = mock_app(mock).get_taildevices();
         assert!(matches!(result, Err(EventsFailed::Tailscale(message)) if message == "offline"));
     }
-
     #[test]
     fn invalid_peer_data_reports_parse_error() {
         let mut mock = MockCommandRunner::new();
@@ -99,7 +89,6 @@ mod tests {
         let result = mock_app(mock).get_taildevices();
         assert!(matches!(result, Err(EventsFailed::SerdeJson(_))));
     }
-
     #[test]
     fn selects_first_address_of_available_matching_linux_peers() {
         let devices = serde_json::from_value(serde_json::json!({"Peer": {

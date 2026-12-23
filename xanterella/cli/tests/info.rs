@@ -2,7 +2,6 @@ use std::process::{Command, Output};
 
 use mockito::Server;
 use serde_json::{Value, json};
-
 fn info(endpoint: &str, command: &str, format: &str, status: usize, body: Value) -> Output {
     let mut server = Server::new();
     let request = server
@@ -18,7 +17,6 @@ fn info(endpoint: &str, command: &str, format: &str, status: usize, body: Value)
     request.assert();
     output
 }
-
 #[test]
 fn json_lists_use_the_server_field_names_and_preserve_values() {
     for (command, key, item) in [
@@ -37,7 +35,6 @@ fn json_lists_use_the_server_field_names_and_preserve_values() {
         assert_eq!(serde_json::from_slice::<Value>(&output.stdout).unwrap(), expected, "{command}");
     }
 }
-
 #[test]
 fn empty_lists_remain_machine_readable_in_json_and_toml() {
     for (command, key) in [
@@ -52,14 +49,12 @@ fn empty_lists_remain_machine_readable_in_json_and_toml() {
         let json_output = info(&endpoint, command, "json", 200, body.clone());
         assert!(json_output.status.success());
         assert_eq!(serde_json::from_slice::<Value>(&json_output.stdout).unwrap(), json!({(key): []}));
-
         let toml_output = info(&endpoint, command, "toml", 200, body);
         assert!(toml_output.status.success());
         let document: toml::Table = toml::from_str(std::str::from_utf8(&toml_output.stdout).unwrap()).unwrap();
         assert_eq!(document[key].as_array().unwrap().len(), 0, "{command}");
     }
 }
-
 #[test]
 fn raw_tables_show_the_readability_column_and_value() {
     for format in ["simple", "default"] {
@@ -72,7 +67,6 @@ fn raw_tables_show_the_readability_column_and_value() {
         }
     }
 }
-
 #[test]
 fn invalid_response_reports_an_error_without_announcing_success() {
     let output = info("/raw", "raw-files", "json", 200, json!({"raws":[]}));
@@ -82,7 +76,6 @@ fn invalid_response_reports_an_error_without_announcing_success() {
     assert!(!stderr.trim().is_empty());
     assert!(!stderr.contains("extracted"), "{stderr}");
 }
-
 #[test]
 fn http_failure_returns_a_failing_exit_status() {
     let output = info("/raw", "raw-files", "json", 500, json!({}));

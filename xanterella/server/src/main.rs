@@ -8,18 +8,17 @@ pub mod test_helper;
 use std::sync::Arc;
 
 use axum::{Json, http::StatusCode, response::IntoResponse};
-use xanterella_core::generate::NixValuesExtract;
 use serde_json::json;
 use tokio::sync::{Mutex, RwLock, broadcast};
 use xanterella_core::{
     Xanterella,
     config::{AppConfig, AppSettings, NixChecking},
     database::db::Database,
+    generate::NixValuesExtract,
     xanterella::{Device, EventFormat, RealCommandRunner},
 };
 
 use crate::app::*;
-
 pub struct AppState {
     pub xanterella: Xanterella<RealCommandRunner>,
     pub tx: broadcast::Sender<EventFormat>,
@@ -28,16 +27,15 @@ pub struct AppState {
     pub lock: Arc<Mutex<()>>,
     pub settings: RwLock<AppSettings>,
 }
-
 #[allow(unused)]
 #[derive(Debug)]
 pub enum ApiError {
     NotFound,
     InvalidInput(String),
     InternalError,
-    Conflict,Unprocessable(String),
+    Conflict,
+    Unprocessable(String),
 }
-
 impl IntoResponse for ApiError {
     fn into_response(self) -> axum::response::Response {
         let (status, error_msg) = match self {
@@ -47,14 +45,12 @@ impl IntoResponse for ApiError {
             ApiError::Conflict => (StatusCode::CONFLICT, "Conflict".to_string()),
             ApiError::Unprocessable(err) => (StatusCode::UNPROCESSABLE_ENTITY, format!("Unprocessable Input: {}", err)),
         };
-
         let body = Json(json!({
             "error": error_msg,
         }));
         (status, body).into_response()
     }
 }
-
 #[tokio::main]
 async fn main() {
     let (tx, _rx) = broadcast::channel::<EventFormat>(100);
@@ -67,7 +63,6 @@ async fn main() {
     {
         xanterella.get_templates().expect("Templates beim Serverstart prüfen");
     }
-
     let state = Arc::new(AppState {
         xanterella,
         tx,
@@ -76,16 +71,12 @@ async fn main() {
         lock: Arc::new(Mutex::new(())),
         settings: RwLock::new(AppSettings::default()),
     });
-
     let app = create_app(state);
-
     let ip = format!("{}:{}", config.ip, config.port);
     let listener = tokio::net::TcpListener::bind(&ip).await.expect("Failed to bind Tcp Listener");
     println!("Server running on http://{}", ip);
-
     axum::serve(listener, app).await.expect("Failed to start Server");
 }
-
 #[cfg(test)]
 #[path = "../tests/support/router.rs"]
 mod router_integration;

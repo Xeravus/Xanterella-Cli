@@ -13,12 +13,10 @@ use xanterella_core::{
 };
 
 use crate::{commands::DisplayOption, get_url, server::info::InfoError};
-
 #[derive(Deserialize, Serialize)]
 pub struct GenerationsList {
     generations: Vec<DBGeneration>,
 }
-
 #[allow(clippy::result_unit_err)]
 pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
@@ -39,12 +37,10 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
         let list = response.json::<GenerationsList>().await.map_err(|source| InfoError::Request {
             source,
         })?;
-
         if list.generations.is_empty() {
             eprintln!("Keine Einträge");
             return Ok(());
         }
-
         match display {
             DisplayOption::Simple => {
                 let mut table = Table::new();
@@ -65,7 +61,6 @@ pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Res
             DisplayOption::Default => {
                 let mut builder = Builder::default();
                 builder.push_record(["ID", "STATUS", "START"]);
-
                 for run in list.generations.clone().into_iter().rev() {
                     builder.push_record([
                         run.id.to_string(),

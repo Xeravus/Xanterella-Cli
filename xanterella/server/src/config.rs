@@ -6,13 +6,11 @@ use tokio::task::spawn_blocking;
 use xanterella_core::xanterella::{EventFormat, EventState};
 
 use crate::{ApiError, AppState};
-
 pub async fn check_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
         step: "Checking Config".to_string(),
     });
-
     let mut xanterella = state.xanterella.clone();
     let config_dir = state.config.read().await.config_directory.clone();
     spawn_blocking(move || {

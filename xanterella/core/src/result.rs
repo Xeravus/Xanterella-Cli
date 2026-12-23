@@ -81,7 +81,6 @@ pub enum EventsFailed {
     /// Template
     Template,
 }
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Events {
     /// Utils

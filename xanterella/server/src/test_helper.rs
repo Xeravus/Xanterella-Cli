@@ -11,7 +11,6 @@ pub mod tests_utils {
     };
 
     use crate::AppState;
-
     pub async fn test_state() -> Arc<AppState> {
         let (tx, _rx) = broadcast::channel(100);
         let db = Database::init("sqlite::memory:").await.unwrap();

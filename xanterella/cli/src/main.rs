@@ -1,7 +1,6 @@
 use std::process::ExitCode;
 
 use xanterella_cli::commands::cli_parse;
-
 #[tokio::main]
 async fn main() -> ExitCode {
     match cli_parse().await {

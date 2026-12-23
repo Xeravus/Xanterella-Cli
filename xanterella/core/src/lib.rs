@@ -1,5 +1,6 @@
 pub mod config;
 pub mod database;
+pub mod generate;
 pub mod get;
 pub mod git;
 pub mod hashing;
@@ -9,13 +10,10 @@ pub mod prolyxena;
 pub mod result;
 pub mod template;
 pub mod xanterella;
-pub mod generate;
-
 pub use get::{Paths, User};
 pub use install::install::XanterellaInstall;
 pub use result::{Events, EventsFailed};
 pub use xanterella::Xanterella;
-
 #[cfg(test)]
 pub(crate) mod test_helpers {
     use std::{
@@ -29,7 +27,6 @@ pub(crate) mod test_helpers {
         config::AppPaths,
         xanterella::{Device, MockCommandRunner},
     };
-
     pub fn mock_app(runner: MockCommandRunner) -> Xanterella<MockCommandRunner> {
         let paths = AppPaths {
             config_file: "test-config.toml".into(),
@@ -38,7 +35,6 @@ pub(crate) mod test_helpers {
         };
         Xanterella::new(runner, Device::Cli, paths)
     }
-
     pub fn mock_output(code: i32, stdout: &str, stderr: &str) -> IoResult<Output> {
         Ok(Output {
             status: ExitStatus::from_raw(code << 8),
@@ -46,12 +42,10 @@ pub(crate) mod test_helpers {
             stderr: stderr.as_bytes().to_vec(),
         })
     }
-
     /// Kurzform für den häufigsten Fall (Erfolg)
     pub fn mock_ok(stdout: &str) -> IoResult<Output> {
         mock_output(0, stdout, "")
     }
-
     /// Kurzform für Fehlerfälle
     pub fn mock_err(stderr: &str) -> IoResult<Output> {
         mock_output(1, "", stderr)

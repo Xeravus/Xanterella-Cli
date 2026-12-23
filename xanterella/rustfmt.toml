@@ -2,13 +2,21 @@ reorder_imports = true
 group_imports = "StdExternalCrate"
 
 max_width = 120
+blank_lines_lower_bound = 0
+blank_lines_upper_bound = 2
+fn_params_layout = "Tall"
+brace_style = "SameLineWhere"
+combine_control_expr = false
+condense_wildcard_suffixes = true
+control_brace_style = "AlwaysSameLine"
+empty_item_single_line = true
 
-fn_params_layout = "Compressed"
+enum_discrim_align_threshold = 20
 
 use_small_heuristics = "Max"
 
 format_strings = false
 format_macro_matchers = false
-array_width = 120
+array_width = 80
 struct_lit_single_line = false
 imports_granularity = "Crate"

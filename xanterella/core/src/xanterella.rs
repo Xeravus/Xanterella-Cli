@@ -10,19 +10,16 @@ use crate::{
     Events, EventsFailed,
     config::{AppConfig, AppPaths},
 };
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum Device {
     Server,
     Cli,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct EventFormat {
     pub state: EventState,
     pub step: String,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum EventState {
     Run,
@@ -30,15 +27,12 @@ pub enum EventState {
     Failed,
     Action,
 }
-
 #[cfg_attr(test, mockall::automock)]
 pub trait CommandRunner {
     fn run_cmd(&self, program: &str, args: &[String], dir: &str) -> IoResult<Output>;
 }
-
 #[derive(Clone, Copy)]
 pub struct RealCommandRunner;
-
 impl CommandRunner for RealCommandRunner {
     fn run_cmd(&self, program: &str, args: &[String], dir: &str) -> IoResult<Output> {
         if !dir.is_empty() {
@@ -48,7 +42,6 @@ impl CommandRunner for RealCommandRunner {
         }
     }
 }
-
 #[derive(Debug, Clone)]
 pub struct Xanterella<C: CommandRunner> {
     pub paths: AppPaths,
@@ -59,7 +52,6 @@ pub struct Xanterella<C: CommandRunner> {
     pub device: Device,
     pub runner: C,
 }
-
 impl<C: CommandRunner> PartialEq for Xanterella<C> {
     fn eq(&self, other: &Self) -> bool {
         self.paths == other.paths
@@ -69,13 +61,11 @@ impl<C: CommandRunner> PartialEq for Xanterella<C> {
             && self.device == other.device
     }
 }
-
 impl<C: CommandRunner> Xanterella<C> {
     pub fn execute<T: AsRef<str>>(&self, program: &str, args: &[T], dir: &str) -> IoResult<Output> {
         let str_args: Vec<String> = args.iter().map(|a| a.as_ref().to_string()).collect();
         self.runner.run_cmd(program, &str_args, dir)
     }
-
     #[allow(clippy::new_without_default)]
     pub fn new(runner: C, device: Device, paths: AppPaths) -> Self {
         Xanterella {
@@ -88,41 +78,33 @@ impl<C: CommandRunner> Xanterella<C> {
             runner,
         }
     }
-
     pub fn init(runner: C, device: Device) -> (Self, AppConfig) {
         let paths = AppPaths::init(&device);
         let config = AppConfig::load(&paths);
         let app = Self::new(runner, device, paths);
         (app, config)
     }
-
     pub fn set_fast(&mut self, value: bool) {
         self.fast = value;
     }
-
     pub fn set_debug(&mut self, value: bool) {
         self.debug = value;
     }
-
     pub fn set_automate(&mut self, value: bool) {
         self.automate = value;
     }
-
     pub fn set_sender(&mut self, value: Sender<EventFormat>) {
         self.sender = Some(value);
     }
-
     pub fn set_flake_path(&self, value: &str) -> Result<(), EventsFailed> {
         let mut pre_change = self.load_config();
         pre_change.config_directory = value.to_string();
         self.save_config(pre_change)?;
         Ok(())
     }
-
     pub fn set_paths(&mut self, paths: AppPaths) {
         self.paths = paths;
     }
-
     pub fn log_event(&mut self, event: Events) {
         let (state, name): (EventState, &str) = match event {
             // Utils
@@ -216,7 +198,6 @@ impl<C: CommandRunner> Xanterella<C> {
             Events::OkGetHardware => (EventState::Finish, "Get Hardware"),
             Events::OkGetDrives => (EventState::Finish, "Get Drives"),
         };
-
         if let Some(ref tx) = self.sender {
             let _ = tx.send(EventFormat {
                 state,
@@ -225,11 +206,9 @@ impl<C: CommandRunner> Xanterella<C> {
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn test_setter() {
         let paths = AppPaths {
@@ -239,40 +218,31 @@ mod tests {
         };
         let mut xanterella = Xanterella::new(RealCommandRunner, Device::Server, paths.clone());
         assert_eq!(xanterella.device, Device::Server);
-
         assert!(!xanterella.fast);
         assert!(!xanterella.debug);
         assert!(!xanterella.automate);
         assert_eq!(xanterella.paths, paths);
-
         xanterella.set_fast(true);
-
         assert!(xanterella.fast);
         assert!(!xanterella.debug);
         assert!(!xanterella.automate);
         assert_eq!(xanterella.paths, paths);
-
         xanterella.set_debug(true);
-
         assert!(xanterella.fast);
         assert!(xanterella.debug);
         assert!(!xanterella.automate);
         assert_eq!(xanterella.paths, paths);
-
         xanterella.set_automate(true);
-
         assert!(xanterella.fast);
         assert!(xanterella.debug);
         assert!(xanterella.automate);
         assert_eq!(xanterella.paths, paths);
-
         let new_paths = AppPaths {
             config_file: "other-config.toml".into(),
             template_dir: Some("other-templates".into()),
             database_url: "sqlite://other.db".into(),
         };
         xanterella.set_paths(new_paths.clone());
-
         assert_eq!(xanterella.paths, new_paths);
         assert!(xanterella.fast && xanterella.debug && xanterella.automate);
         assert_eq!(xanterella.device, Device::Server);

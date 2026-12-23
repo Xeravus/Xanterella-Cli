@@ -9,7 +9,6 @@ use prolyxena::engine::{
 };
 
 use crate::{EventsFailed, XanterellaInstall, xanterella::CommandRunner};
-
 impl<C: CommandRunner> XanterellaInstall<C> {
     pub fn crylia_edit_start(&mut self) -> Result<(), EventsFailed> {
         let mut config = FsData::new(&self.xanterella.load_config().config_directory);
@@ -28,7 +27,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         }
         Ok(())
     }
-
     pub fn crylia_add_hardware_link(&mut self, config: &mut FsData) -> Result<(), EventsFailed> {
         if !self.xanterella.debug {
             let file = config
@@ -39,7 +37,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         }
         Ok(())
     }
-
     pub fn crylia_edit_finish(&mut self) -> Result<(), EventsFailed> {
         let mut config = FsData::new(&self.xanterella.load_config().config_directory);
         self.crylia_remove_hardware_conf(&mut config)?;
@@ -56,7 +53,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         }
         Ok(())
     }
-
     pub fn crylia_remove_hardware_link(&mut self, config: &mut FsData) -> Result<(), EventsFailed> {
         if !self.xanterella.debug {
             let file = config

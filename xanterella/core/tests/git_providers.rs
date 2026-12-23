@@ -4,7 +4,6 @@ use xanterella_core::{
     EventsFailed,
     git::{GitManager, GitServer, Pushed},
 };
-
 fn pushed() -> GitManager<Pushed> {
     GitManager {
         repo: String::new(),
@@ -13,7 +12,6 @@ fn pushed() -> GitManager<Pushed> {
         state: Pushed,
     }
 }
-
 #[tokio::test]
 async fn forgejo_creates_a_proposal_and_reports_rejections() {
     let mut server = Server::new_async().await;
@@ -43,7 +41,6 @@ async fn forgejo_creates_a_proposal_and_reports_rejections() {
         request.remove_async().await;
     }
 }
-
 #[tokio::test]
 async fn gitlab_creates_a_proposal_and_reports_rejections() {
     let mut server = Server::new_async().await;

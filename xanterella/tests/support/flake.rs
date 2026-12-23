@@ -1,8 +1,10 @@
 use std::{fs, path::Path};
-
 pub fn write_flake(root: &Path) {
     for (name, content) in [
-        ("flake.nix", "{ description = \"test configuration\"; inputs = { nixpkgs = { url = \"github:NixOS/nixpkgs\"; }; }; }"),
+        (
+            "flake.nix",
+            "{ description = \"test configuration\"; inputs = { nixpkgs = { url = \"github:NixOS/nixpkgs\"; }; }; }",
+        ),
         ("flake-modules/packages.nix", "{}"),
         ("flake-modules/hosts.nix", "{}"),
         (

@@ -6,7 +6,6 @@ use xanterella_core::{
 };
 
 use crate::get_flake;
-
 pub async fn execute_extract(flake: Option<&str>) -> Result<(), ExtractError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
     let flake = get_flake(flake, &config);

@@ -8,19 +8,17 @@ use xanterella_core::{
     },
     prolyxena::ExtractError,
 };
-use crate::server::info::show_packages;
 
 use crate::{
     execute::*,
     generation::show_generations,
     server::{
         import::{EndpointType, ImportError, import},
-        info::{InfoError, show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
+        info::{InfoError, show_hosts, show_modules, show_packages, show_profiles, show_raw_files, show_templates},
         requests::{RequestError, request_check, request_clear, request_deployment, request_generate, request_wipe},
         settings::{SettingsError, change_setting, get_setting},
     },
 };
-
 #[derive(Debug, Error)]
 pub enum CliError {
     #[error("Import Fehlgeschlagen: {0}")]
@@ -34,7 +32,6 @@ pub enum CliError {
     #[error("Settings: {0}")]
     Settings(#[from] SettingsError),
 }
-
 #[derive(Parser)]
 #[command(name = "Xanterella")]
 #[command(about = "Verwaltung der Nix & Nixos Configuration von Xanterella für einen und mehrere Hosts", long_about = None)]
@@ -42,7 +39,6 @@ pub struct Cli {
     #[command(subcommand)]
     command: Commands,
 }
-
 #[derive(Subcommand)]
 pub enum Commands {
     Extract {
@@ -147,7 +143,6 @@ pub enum Commands {
         shell: Shell,
     },
 }
-
 #[derive(Clone, ValueEnum)]
 pub enum DisplayOption {
     Simple,
@@ -155,7 +150,6 @@ pub enum DisplayOption {
     Json,
     Toml,
 }
-
 #[derive(Subcommand)]
 pub enum CommandsGenerations {
     Show {
@@ -163,7 +157,6 @@ pub enum CommandsGenerations {
         display: DisplayOption,
     },
 }
-
 #[derive(Subcommand)]
 pub enum CommandInfoActions {
     Hosts,
@@ -173,7 +166,6 @@ pub enum CommandInfoActions {
     RawFiles,
     Packages,
 }
-
 #[derive(Subcommand)]
 pub enum CommandsSettingsActions {
     Show {
@@ -185,13 +177,11 @@ pub enum CommandsSettingsActions {
         setting: CommandsSettingsActionsChange,
     },
 }
-
 #[derive(Subcommand)]
 pub enum CommandsSettingsActionsShow {
     FlakeCheck,
     GitProvider,
 }
-
 #[derive(Subcommand)]
 pub enum CommandsSettingsActionsChange {
     FlakeCheck {
@@ -199,7 +189,6 @@ pub enum CommandsSettingsActionsChange {
         action: CommandsSettingsActionsChangeFlakeCheck,
     },
 }
-
 #[derive(Subcommand)]
 pub enum CommandsSettingsActionsChangeFlakeCheck {
     Enable,
@@ -370,7 +359,6 @@ pub async fn cli_parse() -> Result<(), CliError> {
     }
     Ok(())
 }
-
 #[cfg(test)]
 mod tests {
     use clap::CommandFactory;

@@ -8,9 +8,9 @@ use serde_json::json;
 use xanterella_core::config::{AppSettingsChange, AppSettingsGet, SettingKey, SettingValue};
 
 use crate::{ApiError, AppState, NixChecking};
-
 pub async fn get_setting(
-    State(state): State<Arc<AppState>>, Query(query): Query<AppSettingsGet>,
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<AppSettingsGet>,
 ) -> Result<Json<SettingValue>, ApiError> {
     let value = match query.setting {
         SettingKey::FlakeCheck => {
@@ -28,9 +28,9 @@ pub async fn get_setting(
     };
     Ok(Json(value))
 }
-
 pub async fn change_setting(
-    State(state): State<Arc<AppState>>, Json(payload): Json<AppSettingsChange>,
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<AppSettingsChange>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     match payload.setting {
         SettingValue::FlakeCheck(checking) => {
@@ -45,7 +45,6 @@ pub async fn change_setting(
             return Err(ApiError::NotFound);
         }
     };
-
     Ok(Json(json!({
         "status": "success",
     })))
