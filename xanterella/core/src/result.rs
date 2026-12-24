@@ -10,6 +10,7 @@ pub enum EventsFailed {
     Fs(String),
     Lsblk(String),
     ReadSymLink(String),
+    FalseDeviceType,
 
     /// Utils
     /// utils/Git.rs
@@ -76,6 +77,9 @@ pub enum EventsFailed {
 
     /// Prolyxena
     Prolyxena(String),
+
+    /// Template
+    Template,
 }
 
 #[derive(Debug, Clone, PartialEq)]

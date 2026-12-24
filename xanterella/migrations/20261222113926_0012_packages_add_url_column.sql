@@ -1,0 +1,2 @@
+ALTER TABLE packages
+ADD url TEXT NOT NULL;

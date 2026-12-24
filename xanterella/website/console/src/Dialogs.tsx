@@ -32,7 +32,7 @@ export type DialogState =
   | { kind: Kind; type: "new" }
   | { kind: Kind; type: "detail"; row: Row }
   | { type: "operation"; op: Operation };
-const arrays = ["profiles", "hardware", "options", "imports", "config"];
+const arrays = ["profiles", "hardware", "options", "imports", "config", "follows"];
 export function Dialog({
   state,
   hosts,
@@ -97,7 +97,7 @@ export function Dialog({
             if (!Array.isArray(parsed))
               throw Error(labels[key] + " muss ein JSON-Array sein.");
             payload[key] = parsed;
-          } else if (key === "remote_deploy" || key === "readable")
+          } else if (key === "remote_deploy" || key === "readable" || key === "flake")
             payload[key] = data.has(key);
           else if (key === "content") {
             const file = data.get("upload") as File;
@@ -108,7 +108,7 @@ export function Dialog({
             );
           } else payload[key] = raw.trim();
         }
-        await api(state.kind, "POST", payload);
+        await api(state.kind + "/create", "POST", payload);
         notice(inventory[state.kind].single + " angelegt.");
       } else if (state.type === "operation") {
         const selected = data.getAll("host");
@@ -226,21 +226,6 @@ export function Dialog({
             </details>
           )}
           <footer>
-            {state.kind === "hosts" && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api(
-                      "ping/" + encodeURIComponent(String(state.row.ip)),
-                    );
-                    notice("Host erreichbar.");
-                  })
-                }
-              >
-                Ping prüfen
-              </button>
-            )}
             <button
               class="danger"
               disabled={busy}
@@ -304,12 +289,12 @@ export function Dialog({
               {inventory[state.kind].fields
                 .filter((k) => !arrays.includes(k))
                 .map((k) =>
-                  k === "readable" || k === "remote_deploy" ? (
+                  k === "readable" || k === "remote_deploy" || k === "flake" ? (
                     <label class="check">
                       <input
                         name={k}
                         type="checkbox"
-                        defaultChecked={k === "readable"}
+                        defaultChecked={k !== "remote_deploy"}
                       />
                       {labels[k]}
                     </label>
