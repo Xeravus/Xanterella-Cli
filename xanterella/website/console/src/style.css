@@ -515,6 +515,9 @@ td {
 .logs .Run {
   background: #bb993c;
 }
+.logs .Action {
+  background: #4079a3;
+}
 .workflow {
   padding: 21px;
   border-bottom: 1px solid var(--line);
@@ -818,7 +821,7 @@ dd {
 
 dialog.templateEditor { width: min(850px, 94vw); }
 .templateEditor header code, .templateEditor footer span { color: var(--muted); font-size: .85rem; }
-.templateEditor textarea { height: min(48dvh, 30rem); line-height: 1.55; tab-size: 2; resize: vertical; }
+.followsHint { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
 .templateEditor footer { align-items: center; }
 .templateEditor footer span { margin-right: auto; }
 .templateEditor .error { white-space: pre-wrap; }

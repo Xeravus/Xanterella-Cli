@@ -130,6 +130,12 @@ export function SourceEditor({ kind, row, close, changed }: EditorTarget & {
               <span aria-label="ungespeichert"> •</span>}</button>;
         })}
       </div>}
+      {kind === "packages" && (
+        <p class="followsHint">
+          Follows als Nix-Attributset eingeben, z. B. <code>{'{ nixpkgs.follows = "nixpkgs"; }'}</code>.
+          Für ein leeres Set <code>{"{}"}</code> verwenden.
+        </p>
+      )}
       {Object.entries(buffers).map(([key, tab]) => (
         <section key={key} hidden={field !== key} aria-label={labels[key]}>
           <NixEditor key={tab.version} initial={tab.source} label={labels[key] + " · Nix-Quelltext"}

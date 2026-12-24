@@ -30,7 +30,7 @@ function currentPage(): Page {
   return Object.hasOwn(pages, key) ? (key as Page) : "overview";
 }
 type Log = {
-  state: "Run" | "Finish" | "Failed";
+  state: "Run" | "Finish" | "Failed" | "Action";
   step: string;
   time: string;
   id: number;
@@ -101,7 +101,7 @@ function App() {
       try {
         const event = JSON.parse(e.data);
         if (
-          !["Run", "Finish", "Failed"].includes(event.state) ||
+          !["Run", "Finish", "Failed", "Action"].includes(event.state) ||
           typeof event.step !== "string"
         )
           return;
@@ -282,6 +282,7 @@ function App() {
                     {
                       {
                         Run: "Gestartet",
+                        Action: "Aktion",
                         Finish: "Abgeschlossen",
                         Failed: "Fehlgeschlagen",
                       }[l.state]

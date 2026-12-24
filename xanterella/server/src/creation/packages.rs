@@ -4,7 +4,7 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use prolyxena::engine::generator::generate::IntoNixValue;
+use prolyxena::engine::{core::NixValue, generator::generate::IntoNixValue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use xanterella_core::{
@@ -186,6 +186,10 @@ pub async fn put_package_source(
         .into_nix()
         .map_err(|err| ApiError::Unprocessable(err.to_string()))?
         .ok_or_else(|| ApiError::Unprocessable("Das Package ist leer.".into()))?;
+
+    if !matches!(edited_config, NixValue::AttrSet(_)) {
+        return Err(ApiError::Unprocessable("Follows muss ein Nix-Attributset sein.".into()));
+    }
 
     let edited_package = CreatePackage {
         name: source.name,
