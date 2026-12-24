@@ -16,6 +16,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkPing);
+
         Ok(())
     }
 
@@ -24,6 +25,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let ssh_args = &self.get_sshstring(User::Root);
+
             let cmd =
                 self.xanterella.execute("ssh", ssh_args, "").map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
 
@@ -33,12 +35,14 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkPingSsh);
+
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use crate::{
         test_helpers::{mock_app, mock_ok},
@@ -55,22 +59,29 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.ping();
+
         assert!(result.is_ok());
     }
 
     #[test]
     fn unavailable_ping_executable_reports_the_runner_error() {
         let mut mock = MockCommandRunner::new();
+
         mock.expect_run_cmd()
             .withf(|program, _, _| program == "ping")
             .once()
             .returning(|_, _, _| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "ping missing")));
 
         let mut install = XanterellaInstall::new(mock_app(mock));
+
         install.set_ip("127.0.0.1");
+
         assert_eq!(install.ping(), Err(EventsFailed::FailedCmd("ping missing".into())));
     }
 
@@ -82,15 +93,25 @@ mod tests {
             .withf(|program, args, _dir| {
                 program == "ssh"
                     && args
-                        == ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "root@127.0.0.1"]
+                        == [
+                            "-o",
+                            "StrictHostKeyChecking=no",
+                            "-o",
+                            "UserKnownHostsFile=/dev/null",
+                            "root@127.0.0.1",
+                        ]
             })
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.ping_ssh();
+
         assert!(result.is_ok());
     }
 }

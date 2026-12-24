@@ -37,6 +37,10 @@ export const inventory = {
     icon: "layout",
     fields: ["name", "path", "config"],
   },
+  packages: {
+    label: "Pakete", single: "Paket", symbol: "Pk", icon: "cube",
+    fields: ["name", "url", "flake", "follows"],
+  },
   raw: {
     label: "Rohdateien",
     single: "Rohdatei",
@@ -59,6 +63,9 @@ export type Row = {
 };
 export const rowName = (row: Row) => row.hostname ?? row.name ?? "";
 export const labels: Record<string, string> = {
+  url: "URL",
+  follows: "Follows",
+  flake: "Flake",
   hostname: "Hostname",
   name: "Name",
   ip: "IP-Adresse",
@@ -76,6 +83,10 @@ export const labels: Record<string, string> = {
   content: "Dateiinhalt",
   readable: "Als Text lesbar",
 };
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 export async function api<T>(
   path: string,
   method = "GET",
@@ -86,7 +97,7 @@ export async function api<T>(
     cache: "no-store",
     signal:
       method === "GET" &&
-      /^(health|hosts|profiles|modules|templates|raw)(\/|$)/.test(path)
+      /^(health|hosts|profiles|modules|templates|packages|raw)(\/|$)/.test(path)
         ? AbortSignal.timeout(15000)
         : undefined,
     headers:
@@ -101,7 +112,7 @@ export async function api<T>(
     } catch {
       /* Axum also returns plain text. */
     }
-    throw new Error(`${response.status} · ${reason || response.statusText}`);
+    throw new ApiError(response.status, `${response.status} · ${reason || response.statusText}`);
   }
   return JSON.parse(text);
 }

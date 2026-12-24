@@ -19,7 +19,9 @@ pub async fn deploy_all(State(state): State<Arc<AppState>>) -> Result<Json<Value
     });
 
     let mut xanterella = state.xanterella.clone();
+
     let config_dir = state.config.read().await.config_directory.clone();
+
     tokio::spawn(async move {
         let deploy =
             tokio::task::spawn_blocking(move || xanterella.colmena_apply::<&str, String>(&[], config_dir)).await;
@@ -52,7 +54,8 @@ pub async fn deploy_all(State(state): State<Arc<AppState>>) -> Result<Json<Value
 }
 
 pub async fn deploy_selected(
-    State(state): State<Arc<AppState>>, Json(payload): Json<DeployPayload>,
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<DeployPayload>,
 ) -> Result<Json<Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
@@ -60,7 +63,9 @@ pub async fn deploy_selected(
     });
 
     let mut xanterella = state.xanterella.clone();
+
     let config_dir = state.config.read().await.config_directory.clone();
+
     tokio::spawn(async move {
         let deploy = tokio::task::spawn_blocking(move || xanterella.colmena_apply(&payload.hosts, config_dir)).await;
 

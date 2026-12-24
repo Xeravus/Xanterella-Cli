@@ -1,5 +1,6 @@
 pub mod config;
 pub mod database;
+pub mod generate;
 pub mod get;
 pub mod git;
 pub mod hashing;
@@ -17,6 +18,7 @@ pub use xanterella::Xanterella;
 
 #[cfg(test)]
 pub(crate) mod test_helpers {
+
     use std::{
         io::Result as IoResult,
         os::unix::process::ExitStatusExt,
@@ -35,6 +37,7 @@ pub(crate) mod test_helpers {
             template_dir: None,
             database_url: "sqlite::memory:".into(),
         };
+
         Xanterella::new(runner, Device::Cli, paths)
     }
 

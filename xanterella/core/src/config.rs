@@ -29,6 +29,7 @@ impl AppPaths {
             }
             path
         });
+
         let template_dir = match device_type {
             Device::Server => Some(config_file.with_file_name("templates")),
             Device::Cli => None,
@@ -92,25 +93,34 @@ impl AppConfig {
                         "Config-Fehler: Config-server.toml enthält nicht korrektes toml. \n{} \nFallback auf Standartwerte",
                         e
                     );
+
                     let old_config = format!("{}.old", path.config_file.display());
+
                     let _ = write(old_config, content);
+
                     let _ = Self::default().save(path);
+
                     eprintln!(
                         "Config-Fehler: Ursprüngliche Config.toml wird zu 'config.toml.old' und neue Config.toml mit Standartwerte wird erstellt."
                     );
+
                     Self::default()
                 }
             }
         } else {
             eprintln!("Config-Fehler: Config.toml existiert nicht. Fallback auf Standartwerte");
+
             let default_config = Self::default();
+
             let _ = default_config.save(path);
+
             default_config
         }
     }
 
     pub fn save(&self, path: &AppPaths) -> Result<(), std::io::Error> {
         let content = toml::to_string(self).expect("Config-Fehler: Content konnte nicht in toml umgewandelt werden");
+
         write(path.config_file.clone(), content)
     }
 }
@@ -122,12 +132,15 @@ impl<C: CommandRunner> Xanterella<C> {
 
     pub fn save_config(&self, content: AppConfig) -> Result<(), EventsFailed> {
         let paths = content;
+
         paths.save(&self.paths).map_err(|err| EventsFailed::ConfigSave(err.to_string()))?;
+
         Ok(())
     }
 
     pub fn get_server_url(&self) -> String {
         let config = self.load_config();
+
         format!("{}:{}", config.server_ip, config.port)
     }
 }

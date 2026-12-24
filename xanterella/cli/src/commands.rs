@@ -14,7 +14,7 @@ use crate::{
     generation::show_generations,
     server::{
         import::{EndpointType, ImportError, import},
-        info::{InfoError, show_hosts, show_modules, show_profiles, show_raw_files, show_templates},
+        info::{InfoError, show_hosts, show_modules, show_packages, show_profiles, show_raw_files, show_templates},
         requests::{RequestError, request_check, request_clear, request_deployment, request_generate, request_wipe},
         settings::{SettingsError, change_setting, get_setting},
     },
@@ -60,6 +60,8 @@ pub enum Commands {
         templates: bool,
         #[arg(short, long)]
         raw: bool,
+        #[arg(short = 'P', long)]
+        packages: bool,
         #[arg(short, long)]
         all: bool,
 
@@ -81,6 +83,8 @@ pub enum Commands {
         templates: bool,
         #[arg(short, long)]
         raw: bool,
+        #[arg(short = 'P', long)]
+        packages: bool,
         #[arg(short, long)]
         all: bool,
 
@@ -166,6 +170,7 @@ pub enum CommandInfoActions {
     Modules,
     Templates,
     RawFiles,
+    Packages,
 }
 
 #[derive(Subcommand)]
@@ -203,9 +208,11 @@ pub enum CommandsSettingsActionsChangeFlakeCheck {
         runs: u8,
     },
 }
+
 #[allow(clippy::result_unit_err)]
 pub async fn cli_parse() -> Result<(), CliError> {
     let cli = Cli::parse();
+
     match &cli.command {
         Commands::Extract {
             flake,
@@ -220,6 +227,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
             modules,
             templates,
             raw,
+            packages,
             all,
         } => {
             import(
@@ -230,6 +238,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
                 modules,
                 templates,
                 raw,
+                packages,
                 all,
                 EndpointType::Create,
             )
@@ -243,6 +252,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
             modules,
             templates,
             raw,
+            packages,
             all,
         } => {
             import(
@@ -253,6 +263,7 @@ pub async fn cli_parse() -> Result<(), CliError> {
                 modules,
                 templates,
                 raw,
+                packages,
                 all,
                 EndpointType::Update,
             )
@@ -314,6 +325,9 @@ pub async fn cli_parse() -> Result<(), CliError> {
             CommandInfoActions::RawFiles => {
                 show_raw_files(url.as_deref(), display).await?;
             }
+            CommandInfoActions::Packages => {
+                show_packages(url.as_deref(), display).await?;
+            }
         },
         Commands::Settings {
             url,
@@ -355,14 +369,17 @@ pub async fn cli_parse() -> Result<(), CliError> {
             clap_complete::generate(*shell, &mut Cli::command(), "xanterella-cli", &mut std::io::stdout());
         }
     }
+
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+
     use clap::CommandFactory;
 
     use super::*;
+
     #[test]
     fn verify_cli() {
         Cli::command().debug_assert();

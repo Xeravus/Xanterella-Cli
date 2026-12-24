@@ -11,15 +11,25 @@ use serde_json::json;
 use crate::EventsFailed;
 
 pub struct Initial;
+
 pub struct Checked;
+
 pub struct Initialized;
+
 pub struct Fetched;
+
 pub struct CheckedFinal;
+
 pub struct CheckedOut;
+
 pub struct Tracked;
+
 pub struct Diffed;
+
 pub struct Commited;
+
 pub struct Pushed;
+
 pub struct Requested;
 
 pub enum Branches {
@@ -77,8 +87,10 @@ impl GitManager<Initial> {
 
             if self.repo.is_empty() {
                 eprintln!("Kein Remote Repo angegeben");
+
                 return Err(EventsFailed::GitNoRemote);
             }
+
             let init = Command::new("git")
                 .args(["clone", &self.repo, &self.directory])
                 .output()
@@ -115,8 +127,10 @@ impl GitManager<Checked> {
         let repo_root = Path::new(&String::from_utf8_lossy(&rev_parse.stdout).to_string().trim_end_matches('\n'))
             .canonicalize()
             .map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+
         let root =
             Path::new(&self.directory).canonicalize().map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+
         if repo_root != root {
             return Err(EventsFailed::GitRevParseNotMatching);
         }
@@ -150,6 +164,7 @@ impl GitManager<Checked> {
             }),
             Some(0) => {
                 eprintln!("Git-Error: Workingdirectory not empty");
+
                 Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()))
             }
             _ => Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
@@ -168,6 +183,7 @@ impl GitManager<Initialized> {
         if !fetch.status.success() {
             return Err(EventsFailed::GitFetch(String::from_utf8_lossy(&fetch.stderr).to_string()));
         }
+
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,
@@ -180,6 +196,7 @@ impl GitManager<Initialized> {
 impl GitManager<Fetched> {
     pub async fn checkout(self, generation: i64) -> Result<GitManager<CheckedOut>, EventsFailed> {
         let base = format!("Xanterella/Generation-{}", generation);
+
         let branch = format!("origin/{}", self.main_br);
 
         let switch = Command::new("git")
@@ -191,6 +208,7 @@ impl GitManager<Fetched> {
         if !switch.status.success() {
             return Err(EventsFailed::GitCheckoutCreate(String::from_utf8_lossy(&switch.stderr).to_string()));
         }
+
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,
@@ -215,8 +233,10 @@ impl GitManager<CheckedOut> {
         let repo_root = Path::new(&String::from_utf8_lossy(&rev_parse.stdout).to_string().trim_end_matches('\n'))
             .canonicalize()
             .map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+
         let root =
             Path::new(&self.directory).canonicalize().map_err(|err| EventsFailed::FailedPath(err.to_string()))?;
+
         if repo_root != root {
             return Err(EventsFailed::GitRevParseNotMatching);
         }
@@ -250,6 +270,7 @@ impl GitManager<CheckedOut> {
             }),
             Some(0) => {
                 eprintln!("Git-Error: Workingdirectory not empty");
+
                 Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stdout).to_string()))
             }
             _ => Err(EventsFailed::GitCheck(String::from_utf8_lossy(&porcelain.stderr).to_string())),
@@ -268,6 +289,7 @@ impl GitManager<CheckedFinal> {
         if !add.status.success() {
             return Err(EventsFailed::GitAdd(String::from_utf8_lossy(&add.stderr).to_string()));
         }
+
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,
@@ -323,6 +345,7 @@ impl GitManager<Diffed> {
         if !commit.status.success() {
             return Err(EventsFailed::GitCommit(String::from_utf8_lossy(&commit.stderr).to_string()));
         }
+
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,
@@ -341,6 +364,7 @@ impl GitManager<Diffed> {
         if !restore.status.success() {
             return Err(EventsFailed::GitReset(String::from_utf8_lossy(&restore.stderr).to_string()));
         }
+
         Ok(())
     }
 }
@@ -356,6 +380,7 @@ impl GitManager<Commited> {
         if !push.status.success() {
             return Err(EventsFailed::GitPush(String::from_utf8_lossy(&push.stderr).to_string()));
         }
+
         Ok(GitManager {
             repo: self.repo,
             directory: self.directory,
@@ -367,11 +392,17 @@ impl GitManager<Commited> {
 
 impl GitManager<Pushed> {
     pub async fn pull_request(
-        self, provider: &GitServer, id: i64, token: &str,
+        self,
+        provider: &GitServer,
+        id: i64,
+        token: &str,
     ) -> Result<GitManager<Requested>, EventsFailed> {
         let head = format!("Xanterella/Generation-{}", id);
+
         let title = format!("Xanterella: Generation {}", id);
+
         let body = "Von Xanterella erstellter Konfigurationsvorschlag".to_string();
+
         match &provider {
             GitServer::GitHub => {
                 let request = Command::new("gh")
@@ -391,6 +422,7 @@ impl GitManager<Pushed> {
                     .env("GH_TOKEN", token)
                     .output()
                     .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
+
                 if !request.status.success() {
                     return Err(EventsFailed::GitHubRequest(String::from_utf8_lossy(&request.stderr).to_string()));
                 }
@@ -401,7 +433,9 @@ impl GitManager<Pushed> {
                 repo,
             } => {
                 let url = format!("{}/repos/{}/{}/pulls", api_url.trim_end_matches('/'), owner, repo);
+
                 let client = Client::new();
+
                 let response = client
                     .post(url)
                     .header("Authorization", format!("token {}", token))
@@ -415,11 +449,13 @@ impl GitManager<Pushed> {
                     .await
                     .map_err(|err| {
                         eprintln!("Git-Forgejo: Could not create Pull Request: {}", err);
+
                         EventsFailed::GitForgejoRequest(err.to_string())
                     })?;
 
                 if !response.status().is_success() {
                     eprintln!("Git-Forgejo: Could not create Pull Request");
+
                     return Err(EventsFailed::GitForgejoRequest(
                         response.text().await.expect("Git-Forgejo: Could not interprete Error"),
                     ));
@@ -430,7 +466,9 @@ impl GitManager<Pushed> {
                 project_id,
             } => {
                 let url = format!("{}/projects/{project_id}/merge_requests", api_url.trim_end_matches('/'));
+
                 let client = Client::new();
+
                 let response = client
                     .post(url)
                     .header("PRIVATE-TOKEN", token)
@@ -444,11 +482,13 @@ impl GitManager<Pushed> {
                     .await
                     .map_err(|err| {
                         eprintln!("GitLab: Could not create Merge Request: {}", err);
+
                         EventsFailed::GitLabRequest(err.to_string())
                     })?;
 
                 if !response.status().is_success() {
                     eprintln!("GitLab: Could not create Merge Request");
+
                     return Err(EventsFailed::GitLabRequest(
                         response.text().await.expect("GitLab: Could not interprete Error"),
                     ));

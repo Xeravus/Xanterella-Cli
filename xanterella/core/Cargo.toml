@@ -1,6 +1,6 @@
 [package]
 name = "xanterella-core"
-version = "0.1.3"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
@@ -10,6 +10,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 prolyxena.workspace = true
+indexmap = { version = "2", features = ["serde"] }
 
 reqwest = { version = "0.13.5", features = ["json"] }
 sqlx = { version = "0.8.1", features = ["sqlite", "runtime-tokio", "macros"] }
@@ -20,5 +21,6 @@ clap = { version = "4.6.10", features = ["derive"] }
 sha2 = "0.11.3"
 
 [dev-dependencies]
+tempfile = "3.27.0"
 mockito = "1.6"
 mockall = "0.15.0"

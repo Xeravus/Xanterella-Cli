@@ -43,41 +43,30 @@ impl From<DBGeneration> for GenerationsResponse {
 }
 
 pub async fn create_generation(State(state): State<Arc<AppState>>) -> Result<Json<serde_json::Value>, ApiError> {
-    let last_id = state.db.get_last_generation().await.map_err(|err| {
-        eprintln!("DB-Error: Could not extract last ID of all generations: {}", err);
-        ApiError::InternalError
-    })?;
-
-    let last_id = match last_id {
-        Some(id) => id + 1,
-        None => 0,
-    };
-
-    let _ = state.tx.send(EventFormat {
-        state: EventState::Run,
-        step: format!("Start Run '{}'", last_id),
-    });
-
-    state.db.add_generation().await.map_err(|err| {
+    let id = state.db.add_generation().await.map_err(|err| {
         eprintln!("DB-Error: Could not create new run/generation: {}", err);
+
         ApiError::InternalError
     })?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
-        step: format!("Started Run '{}'", last_id),
+        step: format!("Started Run '{}'", id),
     });
 
     Ok(Json(json!({
         "status": "success",
-        "id": last_id,
+        "id": id,
     })))
 }
 
 pub async fn list_generations(State(state): State<Arc<AppState>>) -> Result<Json<ApiGenerationResponse>, ApiError> {
     let generations = state.db.list_generations().await.map_err(|_| ApiError::InternalError)?;
+
     let len = generations.len();
+
     let response: Vec<GenerationsResponse> = generations.into_iter().map(GenerationsResponse::from).collect();
+
     Ok(Json(ApiGenerationResponse {
         len: len.try_into().unwrap(),
         generations: response,
@@ -85,17 +74,23 @@ pub async fn list_generations(State(state): State<Arc<AppState>>) -> Result<Json
 }
 
 pub async fn update_generation(
-    State(state): State<Arc<AppState>>, Json(payload): Json<GenerationUpdate>,
+    State(state): State<Arc<AppState>>,
+    Json(payload): Json<GenerationUpdate>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    state.db.update_generation_status(payload.id, &payload.status).await.map_err(|err| {
+    let affected = state.db.update_generation_status(payload.id, &payload.status).await.map_err(|err| {
         eprintln!(
             "DB-Error: Could not update run/generation '{}' from 'started' to '{}': {}",
             payload.id,
             payload.status.to_str(),
             err
         );
+
         ApiError::InternalError
     })?;
+
+    if affected == 0 {
+        return Err(ApiError::Conflict);
+    }
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Action,
@@ -110,9 +105,11 @@ pub async fn update_generation(
 }
 
 pub async fn check_generation(
-    State(state): State<Arc<AppState>>, Path(id): Path<i64>,
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<i64>,
 ) -> Result<Json<DBGeneration>, ApiError> {
     let generation = state.db.get_generation(id).await.map_err(|_| ApiError::InternalError)?;
+
     match generation {
         Some(g) => Ok(Json(g)),
         None => Err(ApiError::NotFound),

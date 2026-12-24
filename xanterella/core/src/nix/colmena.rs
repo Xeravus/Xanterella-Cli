@@ -11,7 +11,9 @@ impl<C: CommandRunner> Xanterella<C> {
         if !self.debug {
             if !hosts.is_empty() {
                 let host_string: Vec<&str> = hosts.iter().map(|s| s.as_ref()).collect();
+
                 let host_string = host_string.join(",");
+
                 let colmena = self
                     .execute("colmena", &["apply", "--on", &host_string], dir)
                     .map_err(|err| EventsFailed::FailedCmd(err.to_string()))?;
@@ -30,12 +32,14 @@ impl<C: CommandRunner> Xanterella<C> {
         }
 
         self.log_event(Events::OkColmenaApply);
+
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+
     use crate::{
         test_helpers::{mock_app, mock_ok},
         xanterella::MockCommandRunner,
@@ -51,7 +55,9 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let mut xanterella = mock_app(mock);
+
         let result = xanterella.colmena_apply::<&str, _>(&[], "generated/flake");
+
         assert!(result.is_ok());
     }
 
@@ -67,7 +73,9 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let mut xanterella = mock_app(mock);
+
         let result = xanterella.colmena_apply(&["test"], "generated/flake");
+
         assert!(result.is_ok());
     }
 }

@@ -5,17 +5,17 @@ pub mod deploy;
 pub mod generate;
 pub mod settings;
 pub mod test_helper;
+
 use std::sync::Arc;
 
 use axum::{Json, http::StatusCode, response::IntoResponse};
-use indexmap::IndexMap;
-use prolyxena::engine::{core::NixValue, formater::core::Format};
 use serde_json::json;
 use tokio::sync::{Mutex, RwLock, broadcast};
 use xanterella_core::{
     Xanterella,
     config::{AppConfig, AppSettings, NixChecking},
     database::db::Database,
+    generate::NixValuesExtract,
     xanterella::{Device, EventFormat, RealCommandRunner},
 };
 
@@ -37,6 +37,7 @@ pub enum ApiError {
     InvalidInput(String),
     InternalError,
     Conflict,
+    Unprocessable(String),
 }
 
 impl IntoResponse for ApiError {
@@ -46,44 +47,29 @@ impl IntoResponse for ApiError {
             ApiError::InvalidInput(err) => (StatusCode::BAD_REQUEST, err),
             ApiError::InternalError => (StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error".to_string()),
             ApiError::Conflict => (StatusCode::CONFLICT, "Conflict".to_string()),
+            ApiError::Unprocessable(err) => (StatusCode::UNPROCESSABLE_ENTITY, format!("Unprocessable Input: {}", err)),
         };
 
         let body = Json(json!({
             "error": error_msg,
         }));
+
         (status, body).into_response()
-    }
-}
-
-pub(crate) trait NixValuesExtract {
-    fn format_nix_values(&self) -> String;
-}
-
-impl NixValuesExtract for [serde_json::Value] {
-    fn format_nix_values(&self) -> String {
-        self.iter()
-            .map(|val| {
-                if let Ok(nix_ast) = serde_json::from_value::<NixValue>(val.clone()) {
-                    return nix_ast.format_nix(0);
-                }
-                if let Ok(map) = serde_json::from_value::<IndexMap<String, NixValue>>(val.clone()) {
-                    return NixValue::AttrSet(map).format_nix(0);
-                }
-                format!("Deserialisierungs-Fehler beim Lesen. \n Ursprüngliches JSON: {}", val)
-            })
-            .collect::<Vec<String>>()
-            .join("\n")
     }
 }
 
 #[tokio::main]
 async fn main() {
     let (tx, _rx) = broadcast::channel::<EventFormat>(100);
+
     let (mut xanterella, config) = Xanterella::init(RealCommandRunner, Device::Server);
+
     xanterella.set_sender(tx.clone());
+
     let db = Database::init(&xanterella.paths.database_url)
         .await
         .expect("Init-Fehler: Datenkbank konnte nicht initialisiert werden");
+
     #[cfg(feature = "dev")]
     {
         xanterella.get_templates().expect("Templates beim Serverstart prüfen");
@@ -101,7 +87,9 @@ async fn main() {
     let app = create_app(state);
 
     let ip = format!("{}:{}", config.ip, config.port);
+
     let listener = tokio::net::TcpListener::bind(&ip).await.expect("Failed to bind Tcp Listener");
+
     println!("Server running on http://{}", ip);
 
     axum::serve(listener, app).await.expect("Failed to start Server");

@@ -73,6 +73,7 @@ impl<C: CommandRunner> PartialEq for Xanterella<C> {
 impl<C: CommandRunner> Xanterella<C> {
     pub fn execute<T: AsRef<str>>(&self, program: &str, args: &[T], dir: &str) -> IoResult<Output> {
         let str_args: Vec<String> = args.iter().map(|a| a.as_ref().to_string()).collect();
+
         self.runner.run_cmd(program, &str_args, dir)
     }
 
@@ -91,8 +92,11 @@ impl<C: CommandRunner> Xanterella<C> {
 
     pub fn init(runner: C, device: Device) -> (Self, AppConfig) {
         let paths = AppPaths::init(&device);
+
         let config = AppConfig::load(&paths);
+
         let app = Self::new(runner, device, paths);
+
         (app, config)
     }
 
@@ -114,8 +118,11 @@ impl<C: CommandRunner> Xanterella<C> {
 
     pub fn set_flake_path(&self, value: &str) -> Result<(), EventsFailed> {
         let mut pre_change = self.load_config();
+
         pre_change.config_directory = value.to_string();
+
         self.save_config(pre_change)?;
+
         Ok(())
     }
 
@@ -228,6 +235,7 @@ impl<C: CommandRunner> Xanterella<C> {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
 
     #[test]
@@ -237,33 +245,47 @@ mod tests {
             template_dir: Some("templates".into()),
             database_url: "sqlite::memory:".into(),
         };
+
         let mut xanterella = Xanterella::new(RealCommandRunner, Device::Server, paths.clone());
+
         assert_eq!(xanterella.device, Device::Server);
 
         assert!(!xanterella.fast);
+
         assert!(!xanterella.debug);
+
         assert!(!xanterella.automate);
+
         assert_eq!(xanterella.paths, paths);
 
         xanterella.set_fast(true);
 
         assert!(xanterella.fast);
+
         assert!(!xanterella.debug);
+
         assert!(!xanterella.automate);
+
         assert_eq!(xanterella.paths, paths);
 
         xanterella.set_debug(true);
 
         assert!(xanterella.fast);
+
         assert!(xanterella.debug);
+
         assert!(!xanterella.automate);
+
         assert_eq!(xanterella.paths, paths);
 
         xanterella.set_automate(true);
 
         assert!(xanterella.fast);
+
         assert!(xanterella.debug);
+
         assert!(xanterella.automate);
+
         assert_eq!(xanterella.paths, paths);
 
         let new_paths = AppPaths {
@@ -271,10 +293,13 @@ mod tests {
             template_dir: Some("other-templates".into()),
             database_url: "sqlite://other.db".into(),
         };
+
         xanterella.set_paths(new_paths.clone());
 
         assert_eq!(xanterella.paths, new_paths);
+
         assert!(xanterella.fast && xanterella.debug && xanterella.automate);
+
         assert_eq!(xanterella.device, Device::Server);
     }
 }

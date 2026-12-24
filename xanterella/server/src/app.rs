@@ -2,7 +2,7 @@ use std::{convert::Infallible, fs::remove_dir_all, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::State,
     response::{
         Html, IntoResponse, Sse,
         sse::{Event, KeepAlive},
@@ -13,7 +13,6 @@ use prolyxena::engine::lexer::vfs::*;
 use serde_json::{Value, json};
 use tokio_stream::{Stream, StreamExt, wrappers::BroadcastStream};
 use xanterella_core::{
-    XanterellaInstall,
     prolyxena::Nixtractor,
     xanterella::{EventFormat, EventState},
 };
@@ -24,17 +23,25 @@ use crate::{
     creation::{
         generation::{check_generation, create_generation, list_generations, update_generation},
         hosts::{
-            check_host, compare_host_hash, create_host, delete_host, host_add_option, host_add_profile,
-            host_remove_option, host_remove_profile, list_hosts, update_host,
+            check_host, compare_host_hash, create_host, delete_host, get_host_source, host_add_option,
+            host_add_profile, host_remove_option, host_remove_profile, list_hosts, put_host_source, update_host,
         },
-        modules::{check_modul, compare_modul_hash, create_modul, delete_modul, list_modules, update_modul},
+        modules::{
+            check_modul, compare_modul_hash, create_modul, delete_modul, get_modul_source, list_modules,
+            put_modul_source, update_modul,
+        },
+        packages::{
+            check_package, compare_package_hash, create_package, delete_package, get_package_source, list_packages,
+            put_package_source, update_package,
+        },
         profiles::{
-            check_profile, compare_profile_hash, create_profile, delete_profile, list_profiles, profile_add_option,
-            profile_remove_option, update_profile,
+            check_profile, compare_profile_hash, create_profile, delete_profile, get_profile_source, list_profiles,
+            profile_add_option, profile_remove_option, put_profile_source, update_profile,
         },
         raw::{check_raw, compare_raw_hash, create_raw, delete_raw, list_raw, update_raw},
         templates::{
-            check_template, compare_template_hash, create_template, delete_template, list_templates, update_template,
+            check_template, compare_template_hash, create_template, delete_template, get_template_source,
+            list_templates, put_template_source, update_template,
         },
     },
     deploy::{deploy_all, deploy_selected},
@@ -56,27 +63,37 @@ pub fn create_app(state: Arc<AppState>) -> Router {
         .route("/hosts/:hostname", get(check_host).delete(delete_host))
         .route("/hosts/:hostname/profiles", post(host_add_profile).delete(host_remove_profile))
         .route("/hosts/:hostname/option", post(host_add_option).delete(host_remove_option))
+        .route("/hosts/:hostname/source/:field", get(get_host_source).put(put_host_source))
         .route("/profiles", get(list_profiles))
         .route("/profiles/create", post(create_profile))
         .route("/profiles/update", post(update_profile))
         .route("/profiles/hash", post(compare_profile_hash))
         .route("/profiles/:name", get(check_profile).delete(delete_profile))
         .route("/profiles/:name/option", post(profile_add_option).delete(profile_remove_option))
+        .route("/profiles/:name/source/options", get(get_profile_source).put(put_profile_source))
         .route("/modules", get(list_modules))
         .route("/modules/create", post(create_modul))
         .route("/modules/update", post(update_modul))
         .route("/modules/hash", post(compare_modul_hash))
         .route("/modules/:name", get(check_modul).delete(delete_modul))
+        .route("/modules/:name/source/:field", get(get_modul_source).put(put_modul_source))
         .route("/templates", get(list_templates))
         .route("/templates/create", post(create_template))
         .route("/templates/update", post(update_template))
         .route("/templates/hash", post(compare_template_hash))
         .route("/templates/:name", get(check_template).delete(delete_template))
+        .route("/templates/:name/source", get(get_template_source).put(put_template_source))
         .route("/raw", get(list_raw))
         .route("/raw/create", post(create_raw))
         .route("/raw/update", post(update_raw))
         .route("/raw/hash", post(compare_raw_hash))
         .route("/raw/:name", get(check_raw).delete(delete_raw))
+        .route("/packages", get(list_packages))
+        .route("/packages/create", post(create_package))
+        .route("/packages/update", post(update_package))
+        .route("/packages/hash", post(compare_package_hash))
+        .route("/packages/:name", get(check_package).delete(delete_package))
+        .route("/packages/:name/source", get(get_package_source).put(put_package_source))
         .route("/generations", get(create_generation).post(update_generation))
         .route("/generations/:id", get(check_generation))
         .route("/generations/list", get(list_generations))
@@ -94,40 +111,29 @@ pub async fn dashboard() -> Html<&'static str> {
 
 pub async fn event_stream(State(state): State<Arc<AppState>>) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let rx = state.tx.subscribe();
+
     let stream = BroadcastStream::new(rx).filter_map(|msg| match msg {
         Ok(event) => {
             let json_data = serde_json::to_string(&event).unwrap_or_default();
+
             Some(Ok::<_, Infallible>(Event::default().data(json_data)))
         }
         Err(_) => None,
     });
+
     Sse::new(stream).keep_alive(KeepAlive::default())
-}
-
-pub async fn get_ping(State(state): State<Arc<AppState>>, Path(ip): Path<String>) -> Result<Json<Value>, ApiError> {
-    let mut install = XanterellaInstall::new(state.xanterella.clone());
-    install.xanterella.set_sender(state.tx.clone());
-    install.set_ip(&ip);
-
-    let result = tokio::task::spawn_blocking(move || install.ping()).await.map_err(|_| ApiError::InternalError)?;
-
-    match result {
-        Ok(_) => Ok(Json(json!({
-            "status": "ok",
-            "ip": ip,
-        }))),
-        Err(_) => Err(ApiError::InternalError),
-    }
 }
 
 pub async fn wipe_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
     let config = state.config.read().await;
+
     match remove_dir_all(&config.config_directory) {
         Ok(_) => Ok(Json(json!({
             "wipe": "success"
         }))),
         Err(err) => {
             eprintln!("Wipe-Fehler: {}", err);
+
             Err(ApiError::InternalError)
         }
     }
@@ -147,9 +153,12 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
     });
 
     let config = state.config.read().await;
+
     let mut fs_data = FsData::new(&config.config_directory);
+
     fs_data.load().map_err(|err| {
         eprintln!("Extractions-Fehler: VFS Init Fehler: '{}'", err);
+
         ApiError::InternalError
     })?;
 
@@ -157,19 +166,31 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
 
     let hosts = extractor.extract_hosts().await.map_err(|err| {
         eprintln!("Extractions-Fehler: Hosts: \n{}", err);
+
         ApiError::InternalError
     })?;
+
     let profiles = extractor.extract_profiles().await.map_err(|err| {
         eprintln!("Extractions-Fehler: Profiles: \n{}", err);
+
         ApiError::InternalError
     })?;
+
     let modules = extractor.extract_modules().await.map_err(|err| {
         eprintln!("Extractions-Fehler: Modules: \n{}", err);
+
         ApiError::InternalError
     })?;
 
     let templates = extractor.extract_templates().await.map_err(|err| {
         eprintln!("Extractions-Fehler: Templates: \n{}", err);
+
+        ApiError::InternalError
+    })?;
+
+    let packages = extractor.extract_packages().await.map_err(|err| {
+        eprintln!("Extractions-Fehler: Packages: \n{}", err);
+
         ApiError::InternalError
     })?;
 
@@ -207,6 +228,12 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
         }
     }
 
+    for p in &packages {
+        if let Err(e) = state.db.add_package(p).await {
+            eprintln!("Sync-Fehler: Package '{}': {}", p.name, e);
+        }
+    }
+
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: "Synchronisation of Files".to_string(),
@@ -214,7 +241,7 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
 
     Ok(Json(json!({
         "status": "success",
-        "message": format!("Synchronisiert: {} Hosts, {} Profiles, {} Modules, {} Templates", hosts.len(), profiles.len(), modules.len(), templates.len())
+        "message": format!("Synchronisiert: {} Hosts, {} Profiles, {} Modules, {} Templates, {} Packages", hosts.len(), profiles.len(), modules.len(), templates.len(), packages.len())
     })))
 }
 
@@ -226,6 +253,7 @@ pub async fn clear(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Ap
 
     let clear = state.db.clear().await.map_err(|err| {
         eprintln!("Clearing-Fehler: {}", err);
+
         ApiError::InternalError
     })?;
 
@@ -233,6 +261,7 @@ pub async fn clear(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Ap
         state: EventState::Finish,
         step: "Cleared DB".to_string(),
     });
+
     Ok(Json(json!({
         "status": "success",
         "message": clear,
@@ -267,11 +296,13 @@ mod tests {
             .unwrap();
 
         let app_state = State(state.clone());
+
         let res = clear(app_state).await;
 
         assert!(res.is_ok());
 
         let hosts = state.db.list_hosts().await.unwrap();
+
         assert!(hosts.is_empty());
     }
 }

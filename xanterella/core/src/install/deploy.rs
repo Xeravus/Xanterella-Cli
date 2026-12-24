@@ -8,6 +8,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let dir = &self.xanterella.load_config().config_directory;
+
             let cmd = self
                 .xanterella
                 .execute("nix", &["build", ".#nixosConfigurations.crylia.config.system.build.toplevel"], dir)
@@ -19,6 +20,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkNixBuild);
+
         Ok(())
     }
 
@@ -33,6 +35,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let dir = &self.xanterella.load_config().config_directory;
+
             let cmd = self
                 .xanterella
                 .execute("sh", &["-c", &fast_cmd], dir)
@@ -44,6 +47,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkNixCopy);
+
         Ok(())
     }
 
@@ -52,12 +56,16 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let _dir = &self.xanterella.load_config().config_directory;
+
             let sys_path = fs::read_link(format!("{}/result", self.xanterella.load_config().config_directory))
                 .map_err(|err| EventsFailed::ReadSymLink(err.to_string()))?
                 .to_string_lossy()
                 .into_owned();
+
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!("nix-env --store /mnt -p /mnt/nix/var/nix/profiles/system --set {}", sys_path));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -69,6 +77,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkCreateProfile);
+
         Ok(())
     }
 
@@ -76,6 +85,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         self.xanterella.log_event(Events::RunPrepSys);
 
         let mut ssh_args = self.get_sshstring(User::Root);
+
         ssh_args.push("mkdir -m 0755 -p /mnt/etc && touch /mnt/etc/NIXOS".to_string());
 
         if !self.xanterella.debug {
@@ -90,6 +100,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkPrepSys);
+
         Ok(())
     }
 
@@ -97,6 +108,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         self.xanterella.log_event(Events::RunActivateSys);
 
         let mut ssh_args = self.get_sshstring(User::Root);
+
         ssh_args.push(
             "NIXOS_INSTALL_BOOTLOADER=1 nixos-enter --root /mnt --command '/nix/var/nix/profiles/system/activate'"
                 .to_string(),
@@ -114,6 +126,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkActivateSys);
+
         Ok(())
     }
 
@@ -121,6 +134,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         self.xanterella.log_event(Events::RunActivateBootloader);
 
         let mut ssh_args = self.get_sshstring(User::Root);
+
         ssh_args.push("nixos-enter --root /mnt --command 'NIXOS_INSTALL_BOOTLOADER=1 /nix/var/nix/profiles/system/bin/switch-to-configuration boot'".to_string());
 
         if !self.xanterella.debug {
@@ -135,6 +149,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkActivateBootloader);
+
         Ok(())
     }
 
@@ -142,6 +157,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         self.xanterella.log_event(Events::RunRebootSys);
 
         let mut ssh_args = self.get_sshstring(User::Root);
+
         ssh_args.push("nohup sh -c 'sleep 3 && tailscale logout && reboot' > /dev/null 2>&1 &".to_string());
 
         if !self.xanterella.debug {
@@ -156,12 +172,14 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkRebootSys);
+
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use crate::{
         test_helpers::{mock_app, mock_ok},
@@ -180,8 +198,11 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         let result = xanterellainstall.nix_build();
+
         assert!(result.is_ok());
     }
 
@@ -195,9 +216,13 @@ mod tests {
         }).times(1).returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.nix_copy();
+
         assert!(result.is_ok());
     }
 
@@ -222,9 +247,13 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.prep_sys();
+
         assert!(result.is_ok());
     }
 
@@ -238,9 +267,13 @@ mod tests {
         }).times(1).returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.activate_sys();
+
         assert!(result.is_ok());
     }
 
@@ -254,9 +287,13 @@ mod tests {
         }).times(1).returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.activate_bootloader();
+
         assert!(result.is_ok());
     }
 
@@ -281,9 +318,13 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         let result = xanterellainstall.reboot_sys();
+
         assert!(result.is_ok());
     }
 }

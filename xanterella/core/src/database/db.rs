@@ -7,8 +7,18 @@ use sqlx::{
     sqlite::{SqlitePool, SqlitePoolOptions},
     types::Json,
 };
+use thiserror::Error;
 
 use crate::hashing::ImportOutcome;
+
+#[derive(Debug, Error)]
+pub enum DBError {
+    #[error("Ungültiges Nix: {0}")]
+    Invalid(String),
+
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
@@ -22,12 +32,7 @@ pub enum GenerationStatus {
 impl GenerationStatus {
     #[allow(clippy::inherent_to_string)]
     pub fn to_string(self) -> String {
-        match self {
-            GenerationStatus::Started => String::from("Started"),
-            GenerationStatus::Failed => String::from("Failed"),
-            GenerationStatus::Unchanged => String::from("Unchanged"),
-            GenerationStatus::Finished => String::from("Finished"),
-        }
+        String::from(self.to_str())
     }
 
     pub fn to_str(&self) -> &str {
@@ -100,6 +105,16 @@ pub struct DBRaw {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
+pub struct DBPackage {
+    pub id: i64,
+    pub name: String,
+    pub url: String,
+    pub flake: bool,
+    pub hash: Option<String>,
+    pub follows: Json<Vec<Value>>,
+}
+
+#[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
 pub struct DBGeneration {
     pub id: i64,
     pub date: i64,
@@ -140,6 +155,12 @@ impl ImportHash for DBRaw {
     }
 }
 
+impl ImportHash for DBPackage {
+    fn stored_hash(&self) -> Option<&str> {
+        self.hash.as_deref()
+    }
+}
+
 pub(crate) fn compare_hash<H: ImportHash>(existing: Option<&H>, incoming: &str) -> ImportOutcome {
     match existing {
         None => ImportOutcome::Created,
@@ -151,8 +172,11 @@ pub(crate) fn compare_hash<H: ImportHash>(existing: Option<&H>, incoming: &str) 
 impl Database {
     pub async fn init(db_url: &str) -> Result<Self, sqlx::Error> {
         let pool = SqlitePoolOptions::new().max_connections(5).connect(db_url).await?;
+
         eprintln!("Doing migrations");
+
         sqlx::migrate!("../migrations/").run(&pool).await?;
+
         eprintln!("Migrations done");
 
         Ok(Self {
@@ -162,21 +186,31 @@ impl Database {
 
     pub async fn clear(&self) -> Result<HashMap<String, u64>, sqlx::Error> {
         let mut result = HashMap::new();
+
         if let Ok(hosts) = sqlx::query!("DELETE FROM hosts").execute(&self.pool).await {
             result.insert("Hosts".to_string(), hosts.rows_affected());
         }
+
         if let Ok(profiles) = sqlx::query!("DELETE FROM profiles").execute(&self.pool).await {
             result.insert("Profiles".to_string(), profiles.rows_affected());
         }
+
         if let Ok(modules) = sqlx::query!("DELETE FROM modules").execute(&self.pool).await {
             result.insert("Modules".to_string(), modules.rows_affected());
         }
+
         if let Ok(templates) = sqlx::query!("DELETE FROM templates").execute(&self.pool).await {
             result.insert("Templates".to_string(), templates.rows_affected());
         }
+
         if let Ok(raw) = sqlx::query!("DELETE FROM raw").execute(&self.pool).await {
             result.insert("Raw".to_string(), raw.rows_affected());
         }
+
+        if let Ok(package) = sqlx::query!("DELETE FROM packages").execute(&self.pool).await {
+            result.insert("Packages".to_string(), package.rows_affected());
+        }
+
         Ok(result)
     }
 }

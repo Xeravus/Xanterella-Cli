@@ -7,6 +7,7 @@ impl<C: CommandRunner> Xanterella<C> {
         self.log_event(Events::RunCheckNix);
 
         eprintln!("Starte Check");
+
         if !self.debug {
             let cmd = self
                 .execute(
@@ -22,13 +23,16 @@ impl<C: CommandRunner> Xanterella<C> {
         };
 
         eprintln!("Beende Check");
+
         self.log_event(Events::OkCheckNix);
+
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+
     use crate::{
         EventsFailed,
         test_helpers::{mock_app, mock_err, mock_ok},
@@ -49,22 +53,29 @@ mod tests {
             .returning(|_, _, _| mock_ok(""));
 
         let mut xanterella = mock_app(mock);
+
         let result = xanterella.check_nix_flake("generated/flake");
+
         assert!(result.is_ok());
     }
 
     #[test]
     fn failed_flake_check_preserves_nix_diagnostic() {
         let mut mock = MockCommandRunner::new();
+
         mock.expect_run_cmd().once().returning(|_, _, _| mock_err("lock file requires an update"));
+
         let result = mock_app(mock).check_nix_flake("generated/flake");
+
         assert_eq!(result, Err(EventsFailed::CheckNix("lock file requires an update".into())));
     }
 
     #[test]
     fn debug_mode_skips_the_external_check() {
         let mut app = mock_app(MockCommandRunner::new());
+
         app.set_debug(true);
+
         assert_eq!(app.check_nix_flake("generated/flake"), Ok(()));
     }
 }
