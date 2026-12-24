@@ -291,11 +291,11 @@ mod tests {
 
         let hardware = vec![json!({"Path": "./hardware.nix"})];
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let config = vec![json!({"sys.enable": true})];
+        let config = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let imports = vec![json!({"sys.enable": true})];
+        let imports = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_host(&CreateHost {
             hostname: "hostname".into(),
@@ -325,11 +325,11 @@ mod tests {
 
         assert_eq!(hosts[0].hardware.0[0], json!({"Path": "./hardware.nix"}));
 
-        assert_eq!(hosts[0].options.0[0], json!({"sys.enable": true}));
+        assert_eq!(hosts[0].options.0[0], json!({"sys.enable": {"Bool": true}}));
 
-        assert_eq!(hosts[0].config.0[0], json!({"sys.enable": true}));
+        assert_eq!(hosts[0].config.0[0], json!({"sys.enable": {"Bool": true}}));
 
-        assert_eq!(hosts[0].imports.0[0], json!({"sys.enable": true}));
+        assert_eq!(hosts[0].imports.0[0], json!({"sys.enable": {"Bool": true}}));
     }
 
     #[tokio::test]
@@ -341,11 +341,11 @@ mod tests {
 
         let hardware = vec![json!({"Path": "./hardware.nix"})];
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let config = vec![json!({"sys.enable": true})];
+        let config = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let imports = vec![json!({"sys.enable": true})];
+        let imports = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_host(&CreateHost {
             hostname: "dup-node".into(),
@@ -387,11 +387,11 @@ mod tests {
 
         let hardware = vec![json!({"Path": "./hardware.nix"})];
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let config = vec![json!({"sys.enable": true})];
+        let config = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let imports = vec![json!({"sys.enable": true})];
+        let imports = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_host(&CreateHost {
             hostname: "test".into(),
@@ -425,11 +425,11 @@ mod tests {
 
         let hardware = vec![json!({"Path": "./hardware.nix"})];
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let config = vec![json!({"sys.enable": true})];
+        let config = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let imports = vec![json!({"sys.enable": true})];
+        let imports = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_host(&CreateHost {
             hostname: "delete-me".into(),
@@ -463,11 +463,11 @@ mod tests {
 
         let hardware = vec![json!({"Path": "./hardware.nix"})];
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let config = vec![json!({"sys.enable": true})];
+        let config = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let imports = vec![json!({"sys.enable": true})];
+        let imports = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_host(&CreateHost {
             hostname: "profile-node".into(),
@@ -483,25 +483,25 @@ mod tests {
         .await
         .unwrap();
 
-        db.host_add_profile("profile-node", json!("web-server")).await.unwrap();
+        db.host_add_profile("profile-node", json!({"Str": "web-server"})).await.unwrap();
 
         let host = db.get_host("profile-node").await.unwrap().unwrap();
 
         assert_eq!(host.profiles.0.len(), 1);
 
-        assert_eq!(host.profiles.0[0], json!("web-server"));
+        assert_eq!(host.profiles.0[0], json!({"Str": "web-server"}));
 
-        db.host_remove_profile("profile-node", json!("web-server")).await.unwrap();
+        db.host_remove_profile("profile-node", json!({"Str": "web-server"})).await.unwrap();
 
         let host_after = db.get_host("profile-node").await.unwrap().unwrap();
 
         assert_eq!(host_after.profiles.0.len(), 0);
 
-        let err = db.host_add_profile("ghost-node", json!("web-server")).await;
+        let err = db.host_add_profile("ghost-node", json!({"Str": "web-server"})).await;
 
         assert!(matches!(err, Err(DBError::Database(sqlx::Error::RowNotFound))));
 
-        let err_remove = db.host_remove_profile("ghost-node", json!("web-server")).await;
+        let err_remove = db.host_remove_profile("ghost-node", json!({"Str": "web-server"})).await;
 
         assert!(matches!(err_remove, Err(DBError::Database(sqlx::Error::RowNotFound))));
     }
@@ -525,25 +525,25 @@ mod tests {
         .await
         .unwrap();
 
-        db.host_add_option("options-node", json!({"port": 80})).await.unwrap();
+        db.host_add_option("options-node", json!({"port": {"Int": 80}})).await.unwrap();
 
         let host = db.get_host("options-node").await.unwrap().unwrap();
 
         assert_eq!(host.options.0.len(), 1);
 
-        assert_eq!(host.options.0[0], json!({"port": 80}));
+        assert_eq!(host.options.0[0], json!({"port": {"Int": 80}}));
 
-        db.host_remove_option("options-node", json!({"port": 80})).await.unwrap();
+        db.host_remove_option("options-node", json!({"port": {"Int": 80}})).await.unwrap();
 
         let host_after = db.get_host("options-node").await.unwrap().unwrap();
 
         assert_eq!(host_after.options.0.len(), 0);
 
-        let err = db.host_add_option("ghost-node", json!({"port": 80})).await;
+        let err = db.host_add_option("ghost-node", json!({"port": {"Int": 80}})).await;
 
         assert!(matches!(err, Err(DBError::Database(sqlx::Error::RowNotFound))));
 
-        let err_remove = db.host_remove_option("ghost-node", json!({"port": 80})).await;
+        let err_remove = db.host_remove_option("ghost-node", json!({"port": {"Int": 80}})).await;
 
         assert!(matches!(err_remove, Err(DBError::Database(sqlx::Error::RowNotFound))));
     }

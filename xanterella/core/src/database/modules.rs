@@ -206,9 +206,9 @@ mod tests {
     async fn db_add_modul_and_list_modul() {
         let db = setup_test_db().await;
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
-        let config = vec![json!({"sys.enable": true})];
+        let config = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_modul(&CreateModul {
             name: "test-modul1".into(),
@@ -230,9 +230,9 @@ mod tests {
 
         assert_eq!(modules[0].category, "test-cat");
 
-        assert_eq!(modules[0].options.0[0], json!({"sys.enable": true}));
+        assert_eq!(modules[0].options.0[0], json!({"sys.enable": {"Bool": true}}));
 
-        assert_eq!(modules[0].config.0[0], json!({"sys.enable": true}));
+        assert_eq!(modules[0].config.0[0], json!({"sys.enable": {"Bool": true}}));
     }
 
     #[tokio::test]

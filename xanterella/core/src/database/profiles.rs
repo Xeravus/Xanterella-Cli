@@ -171,7 +171,11 @@ impl Database {
                 hash
             FROM hosts 
             WHERE EXISTS (
-                SELECT 1 FROM json_each(profiles) WHERE value = ?
+                SELECT 1 FROM json_each(profiles)
+                WHERE CASE type
+                    WHEN 'text' THEN value
+                    WHEN 'object' THEN coalesce(json_extract(value, '$.Path'), json_extract(value, '$.Str'))
+                END = ?
             )
             "#,
             profile_name
@@ -228,7 +232,7 @@ mod tests {
     async fn db_add_profile_and_list_profiles() {
         let db = setup_test_db().await;
 
-        let options = vec![json!({"sys.enable": true})];
+        let options = vec![json!({"sys.enable": {"Bool": true}})];
 
         db.add_profile(&CreateProfile {
             name: "web-server".into(),
@@ -246,7 +250,7 @@ mod tests {
 
         assert_eq!(profiles[0].dir, "profiles/server");
 
-        assert_eq!(profiles[0].options.0[0], json!({"sys.enable": true}));
+        assert_eq!(profiles[0].options.0[0], json!({"sys.enable": {"Bool": true}}));
     }
 
     #[tokio::test]
@@ -306,25 +310,25 @@ mod tests {
         .await
         .unwrap();
 
-        db.profile_add_option("options-profile", json!({"port": 8080})).await.unwrap();
+        db.profile_add_option("options-profile", json!({"port": {"Int": 8080}})).await.unwrap();
 
         let profile = db.get_profile("options-profile").await.unwrap().unwrap();
 
         assert_eq!(profile.options.0.len(), 1);
 
-        assert_eq!(profile.options.0[0], json!({"port": 8080}));
+        assert_eq!(profile.options.0[0], json!({"port": {"Int": 8080}}));
 
-        db.profile_remove_option("options-profile", json!({"port": 8080})).await.unwrap();
+        db.profile_remove_option("options-profile", json!({"port": {"Int": 8080}})).await.unwrap();
 
         let profile_after = db.get_profile("options-profile").await.unwrap().unwrap();
 
         assert_eq!(profile_after.options.0.len(), 0);
 
-        let err_add = db.profile_add_option("ghost-profile", json!({"port": 8080})).await;
+        let err_add = db.profile_add_option("ghost-profile", json!({"port": {"Int": 8080}})).await;
 
         assert!(matches!(err_add, Err(DBError::Database(sqlx::Error::RowNotFound))));
 
-        let err_remove = db.profile_remove_option("ghost-profile", json!({"port": 8080})).await;
+        let err_remove = db.profile_remove_option("ghost-profile", json!({"port": {"Int": 8080}})).await;
 
         assert!(matches!(err_remove, Err(DBError::Database(sqlx::Error::RowNotFound))));
     }
@@ -334,7 +338,7 @@ mod tests {
     async fn db_profile_get_hosts() {
         let db = setup_test_db().await;
 
-        let profiles = vec![json!("target-profile"), json!("other-profile")];
+        let profiles = vec![json!({"Path": "target-profile"}), json!({"Str": "other-profile"})];
 
         db.add_host(&CreateHost {
             hostname: "test-node".into(),
@@ -355,7 +359,7 @@ mod tests {
             ip: "2.2.2.2".into(),
             system: "x86-64_linux".to_string(),
             remote_deploy: true,
-            profiles: vec![json!("other-profile")],
+            profiles: vec![json!({"Str": "other-profile"})],
             hardware: vec![],
             options: vec![],
             config: vec![],
@@ -370,7 +374,7 @@ mod tests {
 
         assert_eq!(hosts[0].hostname, "test-node");
 
-        let empty_hosts = db.profile_get_hosts("\"ghost-profile\"").await.unwrap();
+        let empty_hosts = db.profile_get_hosts("ghost-profile").await.unwrap();
 
         assert_eq!(empty_hosts.len(), 0);
     }
