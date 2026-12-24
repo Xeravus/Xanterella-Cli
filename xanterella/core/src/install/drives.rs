@@ -1,13 +1,11 @@
 use crate::{Events, EventsFailed, User, XanterellaInstall, xanterella::CommandRunner};
 
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
-
 pub struct StorageDrives {
     pub blockdevices: Vec<BlockDevice>,
 }
 
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
-
 pub struct BlockDevice {
     pub name: String,
     pub size: String,
@@ -287,7 +285,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
@@ -297,7 +294,6 @@ mod tests {
     };
 
     #[test]
-
     fn test_get_drive_size() {
         let install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
 
@@ -321,7 +317,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_sort_drives() {
         let mut install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
 
@@ -358,7 +353,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_part_efi() {
         let mut mock = MockCommandRunner::new();
 
@@ -392,7 +386,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_part_root() {
         let mut mock = MockCommandRunner::new();
 
@@ -426,7 +419,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_format_efi() {
         let mut mock = MockCommandRunner::new();
 
@@ -460,7 +452,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_format_root() {
         let mut mock = MockCommandRunner::new();
 
@@ -494,7 +485,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_create_boot_dir() {
         let mut mock = MockCommandRunner::new();
 
@@ -528,7 +518,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_mount_boot() {
         let mut mock = MockCommandRunner::new();
 
@@ -562,7 +551,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_mount_root() {
         let mut mock = MockCommandRunner::new();
 

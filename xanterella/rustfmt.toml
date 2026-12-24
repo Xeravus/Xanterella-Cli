@@ -2,8 +2,6 @@ reorder_imports = true
 group_imports = "StdExternalCrate"
 
 max_width = 120
-blank_lines_lower_bound = 0
-blank_lines_upper_bound = 2
 fn_params_layout = "Tall"
 brace_style = "SameLineWhere"
 combine_control_expr = false

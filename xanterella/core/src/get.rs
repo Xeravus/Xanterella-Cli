@@ -13,14 +13,12 @@ pub enum Paths {
 }
 
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
-
 pub struct Taildevices {
     #[serde(rename = "Peer")]
     pub devices: HashMap<String, DeviceInfo>,
 }
 
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
-
 pub struct DeviceInfo {
     #[serde(rename = "HostName")]
     pub name: String,
@@ -65,7 +63,6 @@ impl<C: CommandRunner> Xanterella<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use std::{
@@ -77,7 +74,6 @@ mod tests {
     use crate::{test_helpers::mock_app, xanterella::MockCommandRunner};
 
     #[test]
-
     fn test_mock_get_taildevices() {
         let mut mock = MockCommandRunner::new();
 
@@ -98,7 +94,6 @@ mod tests {
     }
 
     #[test]
-
     fn failed_tailscale_command_reports_stderr() {
         let mut mock = MockCommandRunner::new();
 
@@ -110,7 +105,6 @@ mod tests {
     }
 
     #[test]
-
     fn invalid_peer_data_reports_parse_error() {
         let mut mock = MockCommandRunner::new();
 
@@ -122,7 +116,6 @@ mod tests {
     }
 
     #[test]
-
     fn selects_first_address_of_available_matching_linux_peers() {
         let devices = serde_json::from_value(serde_json::json!({"Peer": {
             "available": {"HostName":"worker","OS":"linux","TailscaleIPs":["100.1.1.1","::1"]},

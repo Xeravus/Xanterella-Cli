@@ -144,13 +144,11 @@ impl Database {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use crate::{database::tests_utils::setup_test_db, prolyxena::CreateRaw};
 
     #[tokio::test]
-
     async fn db_add_raw() {
         let db = setup_test_db().await;
 
@@ -169,7 +167,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_add_raw_and_list_raw() {
         let db = setup_test_db().await;
 
@@ -196,7 +193,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_add_duplicate_fails() {
         let db = setup_test_db().await;
 
@@ -224,7 +220,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_get_raw_edge_cases() {
         let db = setup_test_db().await;
 
@@ -253,7 +248,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_delete_raw_edge_cases() {
         let db = setup_test_db().await;
 

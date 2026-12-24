@@ -38,7 +38,6 @@ impl<C: CommandRunner> Xanterella<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use crate::{
@@ -47,7 +46,6 @@ mod tests {
     };
 
     #[test]
-
     fn test_mock_colmena_apply_no_hosts() {
         let mut mock = MockCommandRunner::new();
 
@@ -64,7 +62,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_colmena_apply_hosts() {
         let mut mock = MockCommandRunner::new();
 

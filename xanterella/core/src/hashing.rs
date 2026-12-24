@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-
 pub enum ImportOutcome {
     Created,
     Updated,
@@ -11,7 +10,6 @@ pub enum ImportOutcome {
 
 impl ImportOutcome {
     #[allow(clippy::inherent_to_string)]
-
     pub fn to_string(self) -> String {
         match self {
             ImportOutcome::Created => String::from("Created"),

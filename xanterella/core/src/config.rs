@@ -13,7 +13,6 @@ use crate::{
 };
 
 #[derive(PartialEq, Debug, Clone)]
-
 pub struct AppPaths {
     pub config_file: PathBuf,
     pub template_dir: Option<PathBuf>,
@@ -56,7 +55,6 @@ impl AppPaths {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-
 pub struct AppConfig {
     pub ip: String,
     pub port: u64,
@@ -148,19 +146,16 @@ impl<C: CommandRunner> Xanterella<C> {
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct AppSettings {
     pub nixchecking: NixChecking,
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct AppSettingsGet {
     pub setting: SettingKey,
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct AppSettingsChange {
     pub setting: SettingValue,
 }
@@ -170,14 +165,12 @@ pub struct AppSettingsChange {
 #[strum_discriminants(name(SettingKey))]
 #[strum_discriminants(derive(Serialize, Deserialize))]
 #[strum_discriminants(serde(rename_all = "kebab-case"))]
-
 pub enum SettingValue {
     FlakeCheck(NixChecking),
     GitProvider(GitServer),
 }
 
 #[derive(Serialize, Deserialize, Clone)]
-
 pub enum NixChecking {
     True,
     False,
@@ -186,7 +179,6 @@ pub enum NixChecking {
 
 impl AppSettings {
     #[allow(clippy::should_implement_trait)]
-
     pub fn default() -> Self {
         AppSettings {
             nixchecking: NixChecking::True,

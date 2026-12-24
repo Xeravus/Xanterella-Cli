@@ -17,14 +17,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
-
 pub struct ApiTemplatesResponse {
     pub len: i64,
     pub templates: Vec<TemplatesResponse>,
 }
 
 #[derive(Serialize)]
-
 pub struct TemplatesResponse {
     pub id: i64,
     pub name: String,
@@ -48,7 +46,6 @@ impl TryFrom<DBTemplate> for TemplatesResponse {
 }
 
 #[derive(Deserialize)]
-
 pub struct TemplatesRequest {
     pub source: String,
     pub hash: Option<String>,
@@ -162,7 +159,7 @@ pub async fn get_template_source(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let source = TemplatesResponse::try_from(
-        state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?,
+        state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
     )?;
 
     Ok(Json(json!({
@@ -187,7 +184,7 @@ pub async fn put_template_source(
     let edited_template = CreateTemplate {
         name: source.name,
         path: source.path,
-        config: vec![serde_json::json!(edited_config)].into(),
+        config: vec![serde_json::json!(edited_config)],
     };
 
     let hash = state

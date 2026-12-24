@@ -17,14 +17,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
-
 pub struct ApiPackagesResponse {
     pub len: i64,
     pub packages: Vec<PackagesResponse>,
 }
 
 #[derive(Serialize)]
-
 pub struct PackagesResponse {
     pub id: i64,
     pub name: String,
@@ -54,7 +52,6 @@ impl TryFrom<DBPackage> for PackagesResponse {
 }
 
 #[derive(Deserialize)]
-
 pub struct PackagesRequest {
     pub source: String,
     pub hash: Option<String>,
@@ -168,7 +165,7 @@ pub async fn get_package_source(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let source = PackagesResponse::try_from(
-        state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?,
+        state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
     )?;
 
     Ok(Json(json!({
@@ -194,7 +191,7 @@ pub async fn put_package_source(
         name: source.name,
         url: source.url,
         flake: source.flake,
-        follows: vec![serde_json::json!(edited_config)].into(),
+        follows: vec![serde_json::json!(edited_config)],
     };
 
     let hash = state

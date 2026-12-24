@@ -16,14 +16,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState};
 
 #[derive(Serialize)]
-
 pub struct ApiRawResponse {
     pub len: i64,
     pub raw: Vec<RawResponse>,
 }
 
 #[derive(Serialize)]
-
 pub struct RawResponse {
     pub id: i64,
     pub name: String,

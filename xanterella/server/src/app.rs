@@ -288,16 +288,13 @@ pub async fn clear(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Ap
 }
 
 #[cfg(test)]
-
 mod tests {
-
     use xanterella_core::prolyxena::CreateHost;
 
     use super::*;
     use crate::test_helper::tests_utils::test_state;
 
     #[tokio::test]
-
     async fn test_api_clear_db() {
         let state = test_state().await;
 

@@ -22,7 +22,6 @@ pub struct Nixtractor<'a> {
 }
 
 #[derive(Debug, Error)]
-
 pub enum ExtractError {
     #[error("Error beim extrahieren von {extype}: {e}")]
     Extraction { extype: String, e: String },
@@ -57,7 +56,6 @@ pub trait CheckValidity {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CreateHost {
     pub hostname: String,
     pub ip: String,
@@ -103,7 +101,6 @@ impl CheckValidity for CreateHost {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CreateProfile {
     pub name: String,
     pub dir: String,
@@ -129,7 +126,6 @@ impl CheckValidity for CreateProfile {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CreateModul {
     pub name: String,
     pub desc: String,
@@ -161,7 +157,6 @@ impl CheckValidity for CreateModul {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CreateTemplate {
     pub name: String,
     pub path: String,
@@ -187,7 +182,6 @@ impl CheckValidity for CreateTemplate {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CreateRaw {
     pub name: String,
     pub path: String,
@@ -207,7 +201,6 @@ impl From<DBRaw> for CreateRaw {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CreatePackage {
     pub name: String,
     pub url: String,
@@ -235,7 +228,6 @@ impl From<DBPackage> for CreatePackage {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-
 pub struct CompareHash {
     pub name: String,
     pub hash: String,
@@ -259,7 +251,6 @@ impl<'a> Nixtractor<'a> {
     ///     Hardware:       A Copy of the hardware-configuration.nix,
     ///     Config:         A Copy of the configuration.nix,
     ///     Imports:        The Modules/Imports in the hosts.nix and colmena-hosts.nix
-
     pub async fn extract_hosts(&mut self) -> Result<Vec<CreateHost>, ExtractError> {
         let mut hosts: Vec<CreateHost> = Vec::new();
 
@@ -991,7 +982,6 @@ pub(crate) fn check_single<T>(list: &[T]) -> Result<(), ExtractError> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use prolyxena::engine::generator::generate::Modify;
@@ -1009,7 +999,6 @@ mod tests {
     }
 
     #[test]
-
     fn exactly_one_match_is_required() {
         assert!(check_single::<i32>(&[]).is_err());
 
@@ -1019,7 +1008,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn profiles_keep_their_name_category_and_options() {
         let mut data = tree(&[
             ("profiles/common.nix", "{ enabled = true; }"),
@@ -1042,7 +1030,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn modules_keep_nested_categories_and_skip_defaults() {
         let mut data = tree(&[
             ("modules/default.nix", "{}"),
@@ -1068,7 +1055,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn templates_exclude_generated_host_definitions() {
         let mut data = tree(&[
             ("flake.nix", "{}"),
@@ -1085,7 +1071,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn hosts_resolve_native_configuration_and_colmena_fallback() {
         let mut data = tree(&[
             ("hosts/native/configuration.nix", "{ imports = [ ./common.nix ]; }"),

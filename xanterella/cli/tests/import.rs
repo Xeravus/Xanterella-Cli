@@ -8,7 +8,6 @@ use serde_json::json;
 use xanterella_cli::execute::execute_extract;
 
 #[tokio::test]
-
 async fn imports_each_resource_from_a_real_flake() {
     let dir = support::TestDir::new();
 
@@ -51,7 +50,6 @@ async fn imports_each_resource_from_a_real_flake() {
 }
 
 #[tokio::test]
-
 async fn import_uses_config_when_flake_and_url_are_omitted() {
     use xanterella_core::config::{AppConfig, AppPaths};
 

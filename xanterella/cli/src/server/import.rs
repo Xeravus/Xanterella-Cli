@@ -14,7 +14,6 @@ use xanterella_core::{
 use crate::{get_flake, get_url};
 
 #[derive(Debug, Error)]
-
 pub enum ImportError {
     #[error("Konnte kein Hash aus den Daten erstellen: {0}")]
     Serialize(#[from] serde_json::Error),
@@ -141,7 +140,6 @@ impl ApiSend for CreatePackage {
 }
 
 #[allow(clippy::too_many_arguments)]
-
 pub(crate) async fn import(
     flake: Option<&str>,
     url: Option<&str>,
@@ -540,13 +538,11 @@ async fn send_to_api<I: ApiSend>(data: Vec<I>, url: &str, endpoint: &EndpointTyp
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
 
     #[tokio::test]
-
     async fn update_uploads_only_created_or_changed_items() {
         use mockito::{Matcher, Server};
         use serde_json::json;
@@ -586,7 +582,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn test_send_to_api_no_data() {
         let result = send_to_api::<CreateHost>(Vec::new(), "127.0.0.1", &EndpointType::Update);
 

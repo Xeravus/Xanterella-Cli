@@ -41,7 +41,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
@@ -51,7 +50,6 @@ mod tests {
     };
 
     #[test]
-
     fn test_mock_ping() {
         let mut mock = MockCommandRunner::new();
 
@@ -72,7 +70,6 @@ mod tests {
     }
 
     #[test]
-
     fn unavailable_ping_executable_reports_the_runner_error() {
         let mut mock = MockCommandRunner::new();
 
@@ -89,7 +86,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_ping_ssh() {
         let mut mock = MockCommandRunner::new();
 

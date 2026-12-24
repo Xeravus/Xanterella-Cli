@@ -17,14 +17,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
-
 pub struct ApiHostsResponse {
     pub len: i64,
     pub hosts: Vec<HostsResponse>,
 }
 
 #[derive(Clone, Serialize)]
-
 pub struct HostsResponse {
     pub id: i64,
     pub hostname: String,
@@ -60,7 +58,6 @@ impl TryFrom<DBHost> for HostsResponse {
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct HostsRequest {
     pub source: String,
     pub hash: Option<String>,
@@ -68,7 +65,6 @@ pub struct HostsRequest {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-
 pub enum HostsSourceFields {
     Profiles,
     Hardware,
@@ -277,7 +273,7 @@ pub async fn get_host_source(
     Path((name, field)): Path<(String, HostsSourceFields)>,
 ) -> Result<Json<Value>, ApiError> {
     let source_host = HostsResponse::try_from(
-        state.db.get_host(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?,
+        state.db.get_host(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
     )?;
 
     let source = match field {
@@ -313,7 +309,7 @@ pub async fn put_host_source(
             ip: source.ip,
             system: source.system,
             remote_deploy: source.remote_deploy,
-            profiles: vec![serde_json::json!(edited_config)].into(),
+            profiles: vec![serde_json::json!(edited_config)],
             hardware: source.hardware.to_vec(),
             options: source.options.to_vec(),
             config: source.config.to_vec(),
@@ -325,7 +321,7 @@ pub async fn put_host_source(
             system: source.system,
             remote_deploy: source.remote_deploy,
             profiles: source.profiles.to_vec(),
-            hardware: vec![serde_json::json!(edited_config)].into(),
+            hardware: vec![serde_json::json!(edited_config)],
             options: source.options.to_vec(),
             config: source.config.to_vec(),
             imports: source.imports.to_vec(),
@@ -337,7 +333,7 @@ pub async fn put_host_source(
             remote_deploy: source.remote_deploy,
             profiles: source.profiles.to_vec(),
             hardware: source.hardware.to_vec(),
-            options: vec![serde_json::json!(edited_config)].into(),
+            options: vec![serde_json::json!(edited_config)],
             config: source.config.to_vec(),
             imports: source.imports.to_vec(),
         },
@@ -349,7 +345,7 @@ pub async fn put_host_source(
             profiles: source.profiles.to_vec(),
             hardware: source.hardware.to_vec(),
             options: source.options.to_vec(),
-            config: vec![serde_json::json!(edited_config)].into(),
+            config: vec![serde_json::json!(edited_config)],
             imports: source.imports.to_vec(),
         },
         HostsSourceFields::Imports => CreateHost {
@@ -361,7 +357,7 @@ pub async fn put_host_source(
             hardware: source.hardware.to_vec(),
             options: source.options.to_vec(),
             config: source.config.to_vec(),
-            imports: vec![serde_json::json!(edited_config)].into(),
+            imports: vec![serde_json::json!(edited_config)],
         },
     };
 
@@ -379,14 +375,12 @@ pub async fn put_host_source(
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
     use crate::test_helper::tests_utils::test_state;
 
     #[tokio::test]
-
     async fn test_api_hosts_crud() {
         let state = test_state().await;
 
@@ -460,7 +454,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn test_host_response_dto_fallbacks() {
         let tagged_val = json!({"Bool": true});
 

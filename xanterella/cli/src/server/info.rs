@@ -14,7 +14,6 @@ use xanterella_core::{
 use crate::{commands::DisplayOption, get_url};
 
 #[derive(Debug, Error)]
-
 pub enum InfoError {
     #[error("Request-Fehler: Request fehlgeschlagen: {source}")]
     Request {
@@ -38,13 +37,11 @@ pub enum InfoError {
 }
 
 #[derive(Deserialize, Serialize)]
-
 struct HostList {
     hosts: Vec<ApiInfoHost>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
-
 struct ApiInfoHost {
     pub hostname: String,
     pub ip: String,
@@ -53,53 +50,45 @@ struct ApiInfoHost {
 }
 
 #[derive(Deserialize, Serialize)]
-
 struct ProfileList {
     profiles: Vec<ApiInfoProfile>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
-
 struct ApiInfoProfile {
     pub name: String,
     pub dir: String,
 }
 
 #[derive(Deserialize, Serialize)]
-
 struct ModuleList {
     modules: Vec<ApiInfoModule>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
-
 struct ApiInfoModule {
     pub name: String,
     pub desc: String,
 }
 
 #[derive(Deserialize, Serialize)]
-
 struct TemplateList {
     templates: Vec<ApiInfoTemplate>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
-
 struct ApiInfoTemplate {
     pub name: String,
     pub path: String,
 }
 
 #[derive(Deserialize, Serialize)]
-
 struct RawList {
     #[serde(rename = "raw")]
     raws: Vec<ApiInfoRaw>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
-
 struct ApiInfoRaw {
     pub name: String,
     pub path: String,
@@ -107,13 +96,11 @@ struct ApiInfoRaw {
 }
 
 #[derive(Deserialize, Serialize)]
-
 struct PackageList {
     packages: Vec<ApiInfoPackage>,
 }
 
 #[derive(Deserialize, Serialize, Clone)]
-
 struct ApiInfoPackage {
     pub name: String,
     pub url: String,

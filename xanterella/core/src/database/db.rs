@@ -12,7 +12,6 @@ use thiserror::Error;
 use crate::hashing::ImportOutcome;
 
 #[derive(Debug, Error)]
-
 pub enum DBError {
     #[error("Ungültiges Nix: {0}")]
     Invalid(String),
@@ -23,7 +22,6 @@ pub enum DBError {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
-
 pub enum GenerationStatus {
     Started,
     Failed,
@@ -33,7 +31,6 @@ pub enum GenerationStatus {
 
 impl GenerationStatus {
     #[allow(clippy::inherent_to_string)]
-
     pub fn to_string(self) -> String {
         match self {
             GenerationStatus::Started => String::from("Started"),
@@ -54,13 +51,11 @@ impl GenerationStatus {
 }
 
 #[derive(Debug, Clone)]
-
 pub struct Database {
     pub pool: SqlitePool,
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBHost {
     pub id: i64,
     pub hostname: String,
@@ -76,7 +71,6 @@ pub struct DBHost {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBProfile {
     pub id: i64,
     pub name: String,
@@ -86,7 +80,6 @@ pub struct DBProfile {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBModul {
     pub id: i64,
     pub name: String,
@@ -98,7 +91,6 @@ pub struct DBModul {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBTemplate {
     pub id: i64,
     pub name: String,
@@ -108,7 +100,6 @@ pub struct DBTemplate {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBRaw {
     pub id: i64,
     pub name: String,
@@ -119,7 +110,6 @@ pub struct DBRaw {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBPackage {
     pub id: i64,
     pub name: String,
@@ -130,7 +120,6 @@ pub struct DBPackage {
 }
 
 #[derive(Serialize, Deserialize, FromRow, Debug, Clone)]
-
 pub struct DBGeneration {
     pub id: i64,
     pub date: i64,

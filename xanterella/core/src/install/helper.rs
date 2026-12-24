@@ -43,7 +43,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
@@ -53,7 +52,6 @@ mod tests {
     };
 
     #[test]
-
     fn test_mock_get_hardware() {
         let mut mock = MockCommandRunner::new();
 

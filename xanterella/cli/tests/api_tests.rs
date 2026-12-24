@@ -5,7 +5,6 @@ use xanterella_cli::server::requests::{
 };
 
 #[tokio::test]
-
 async fn test_request_clear_success() {
     let mut server = Server::new_async().await;
 
@@ -21,7 +20,6 @@ async fn test_request_clear_success() {
 }
 
 #[tokio::test]
-
 async fn test_request_clear_failed() {
     let mut server = Server::new_async().await;
 
@@ -37,7 +35,6 @@ async fn test_request_clear_failed() {
 }
 
 #[tokio::test]
-
 async fn test_request_generate_success() {
     let mut server = Server::new_async().await;
 
@@ -53,7 +50,6 @@ async fn test_request_generate_success() {
 }
 
 #[tokio::test]
-
 async fn test_request_generate_failed() {
     let mut server = Server::new_async().await;
 
@@ -69,7 +65,6 @@ async fn test_request_generate_failed() {
 }
 
 #[tokio::test]
-
 async fn test_request_wipe_success() {
     let mut server = Server::new_async().await;
 
@@ -85,7 +80,6 @@ async fn test_request_wipe_success() {
 }
 
 #[tokio::test]
-
 async fn test_request_wipe_failed() {
     let mut server = Server::new_async().await;
 
@@ -101,7 +95,6 @@ async fn test_request_wipe_failed() {
 }
 
 #[tokio::test]
-
 async fn test_request_check_success() {
     let mut server = Server::new_async().await;
 
@@ -117,7 +110,6 @@ async fn test_request_check_success() {
 }
 
 #[tokio::test]
-
 async fn test_request_check_failed() {
     let mut server = Server::new_async().await;
 
@@ -133,7 +125,6 @@ async fn test_request_check_failed() {
 }
 
 #[tokio::test]
-
 async fn test_request_deployment_success() {
     let mut server = Server::new_async().await;
 
@@ -156,7 +147,6 @@ async fn test_request_deployment_success() {
 }
 
 #[tokio::test]
-
 async fn test_request_deployment_failed() {
     let mut server = Server::new_async().await;
 
@@ -179,7 +169,6 @@ async fn test_request_deployment_failed() {
 }
 
 #[tokio::test]
-
 async fn test_request_deployment_success_all() {
     let mut server = Server::new_async().await;
 
@@ -195,7 +184,6 @@ async fn test_request_deployment_success_all() {
 }
 
 #[tokio::test]
-
 async fn test_request_deployment_failed_all() {
     let mut server = Server::new_async().await;
 
@@ -211,7 +199,6 @@ async fn test_request_deployment_failed_all() {
 }
 
 #[tokio::test]
-
 async fn cli_pause_accepts_full_u8_range_and_rejects_zero() {
     let mut server = Server::new_async().await;
 

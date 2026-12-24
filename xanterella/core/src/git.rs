@@ -44,7 +44,6 @@ pub enum Branches {
 #[strum_discriminants(derive(Serialize, Deserialize))]
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
-
 pub enum GitServer {
     #[default]
     GitHub,

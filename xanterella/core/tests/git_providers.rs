@@ -15,7 +15,6 @@ fn pushed() -> GitManager<Pushed> {
 }
 
 #[tokio::test]
-
 async fn forgejo_creates_a_proposal_and_reports_rejections() {
     let mut server = Server::new_async().await;
 
@@ -52,7 +51,6 @@ async fn forgejo_creates_a_proposal_and_reports_rejections() {
 }
 
 #[tokio::test]
-
 async fn gitlab_creates_a_proposal_and_reports_rejections() {
     let mut server = Server::new_async().await;
 

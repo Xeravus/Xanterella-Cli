@@ -34,7 +34,7 @@ impl NixValuesExtract for [serde_json::Value] {
                     return Ok(NixValue::AttrSet(map).format_nix(0));
                 }
 
-                return Err(format!("Deserialisierungs-Fehler beim Lesen. \n Ursprüngliches JSON: {}", val));
+                Err(format!("Deserialisierungs-Fehler beim Lesen. \n Ursprüngliches JSON: {}", val))
             })
             .collect::<Result<Vec<String>, String>>()?
             .join("\n"))
@@ -42,7 +42,6 @@ impl NixValuesExtract for [serde_json::Value] {
 }
 
 #[derive(Debug, Error)]
-
 pub enum GenerateError {
     #[error("DB-Fehler: Database request fehlgeschlagen: {0}")]
     Request(#[from] sqlx::Error),
@@ -405,7 +404,6 @@ fn raw_output_path(base: &Path, relative: &Path) -> std::io::Result<PathBuf> {
 }
 
 #[cfg(test)]
-
 mod module_generation_tests {
 
     use prolyxena::engine::{core::NixValue, generator::query::SearchContent};
@@ -423,7 +421,6 @@ mod module_generation_tests {
     }
 
     #[tokio::test]
-
     async fn keeps_module_imports_relative_to_each_default_file() {
         let entries = [
             ("desktop", "audio"),
@@ -477,7 +474,6 @@ mod module_generation_tests {
     }
 
     #[tokio::test]
-
     async fn empty_module_list_still_generates_root_default() {
         let mut tree = FsData::new("");
 
@@ -488,7 +484,6 @@ mod module_generation_tests {
 }
 
 #[cfg(test)]
-
 mod generation_output_tests {
 
     use prolyxena::engine::generator::query::{Query, SearchContent};
@@ -496,7 +491,6 @@ mod generation_output_tests {
     use super::*;
 
     #[tokio::test]
-
     async fn colmena_includes_both_deployment_modes() {
         let hosts = [("local", true), ("remote", false)].map(|(name, remote_deploy)| DBHost {
             id: 0,
@@ -537,7 +531,6 @@ mod generation_output_tests {
     }
 
     #[test]
-
     fn raw_paths_stay_in_private_staging_tree() {
         let dir = tempfile::tempdir().unwrap();
 
@@ -561,7 +554,6 @@ mod generation_output_tests {
 }
 
 #[cfg(test)]
-
 mod flake_tests {
 
     use serde_json::json;
@@ -591,7 +583,6 @@ mod flake_tests {
     }
 
     #[tokio::test]
-
     async fn replaces_inputs_and_preserves_outputs_and_follows() {
         let outputs = json!({"AttrSet": {}});
 
@@ -619,7 +610,6 @@ mod flake_tests {
     }
 
     #[tokio::test]
-
     async fn empty_package_list_clears_inputs_and_keeps_unrelated_attributes() {
         let flake = template(vec![json!({"AttrSet": {
             "inputs.old.url": {"Str": "unused"},
@@ -638,7 +628,6 @@ mod flake_tests {
     }
 
     #[tokio::test]
-
     async fn adds_inputs_to_template_without_inputs() {
         let packages = vec![package("stable", true, vec![]), package("source", false, vec![])];
 
@@ -654,7 +643,6 @@ mod flake_tests {
     }
 
     #[tokio::test]
-
     async fn rejects_invalid_template_trees() {
         let tree = json!({"AttrSet": {}});
 
@@ -675,7 +663,6 @@ mod flake_tests {
     }
 
     #[tokio::test]
-
     async fn invalid_follows_identifies_the_package() {
         let nested = json!({"AttrSet": {}});
 

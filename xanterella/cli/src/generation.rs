@@ -15,13 +15,11 @@ use xanterella_core::{
 use crate::{commands::DisplayOption, get_url, server::info::InfoError};
 
 #[derive(Deserialize, Serialize)]
-
 pub struct GenerationsList {
     generations: Vec<DBGeneration>,
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn show_generations(url: Option<&str>, display: &DisplayOption) -> Result<(), InfoError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 

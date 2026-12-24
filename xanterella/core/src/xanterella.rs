@@ -12,21 +12,18 @@ use crate::{
 };
 
 #[derive(Debug, Clone, PartialEq)]
-
 pub enum Device {
     Server,
     Cli,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-
 pub struct EventFormat {
     pub state: EventState,
     pub step: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-
 pub enum EventState {
     Run,
     Finish,
@@ -35,13 +32,11 @@ pub enum EventState {
 }
 
 #[cfg_attr(test, mockall::automock)]
-
 pub trait CommandRunner {
     fn run_cmd(&self, program: &str, args: &[String], dir: &str) -> IoResult<Output>;
 }
 
 #[derive(Clone, Copy)]
-
 pub struct RealCommandRunner;
 
 impl CommandRunner for RealCommandRunner {
@@ -55,7 +50,6 @@ impl CommandRunner for RealCommandRunner {
 }
 
 #[derive(Debug, Clone)]
-
 pub struct Xanterella<C: CommandRunner> {
     pub paths: AppPaths,
     pub fast: bool,
@@ -84,7 +78,6 @@ impl<C: CommandRunner> Xanterella<C> {
     }
 
     #[allow(clippy::new_without_default)]
-
     pub fn new(runner: C, device: Device, paths: AppPaths) -> Self {
         Xanterella {
             paths,
@@ -241,13 +234,11 @@ impl<C: CommandRunner> Xanterella<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
 
     #[test]
-
     fn test_setter() {
         let paths = AppPaths {
             config_file: "config.toml".into(),

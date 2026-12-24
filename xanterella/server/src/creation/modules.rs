@@ -17,14 +17,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
-
 pub struct ApiModulesResponse {
     pub len: i64,
     pub modules: Vec<ModulesResponse>,
 }
 
 #[derive(Serialize)]
-
 pub struct ModulesResponse {
     pub id: i64,
     pub name: String,
@@ -52,7 +50,6 @@ impl TryFrom<DBModul> for ModulesResponse {
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct ModulesRequest {
     pub source: String,
     pub hash: Option<String>,
@@ -60,7 +57,6 @@ pub struct ModulesRequest {
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-
 pub enum ModulesSourceField {
     Options,
     Config,
@@ -174,7 +170,7 @@ pub async fn get_modul_source(
     Path((name, field)): Path<(String, ModulesSourceField)>,
 ) -> Result<Json<Value>, ApiError> {
     let source_modul = ModulesResponse::try_from(
-        state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?,
+        state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
     )?;
 
     let source = match field {
@@ -206,7 +202,7 @@ pub async fn put_modul_source(
             name: source.name,
             desc: source.desc,
             category: source.category,
-            options: vec![serde_json::json!(edited_config)].into(),
+            options: vec![serde_json::json!(edited_config)],
             config: source.config.to_vec(),
         },
         ModulesSourceField::Config => CreateModul {
@@ -214,7 +210,7 @@ pub async fn put_modul_source(
             desc: source.desc,
             category: source.category,
             options: source.options.to_vec(),
-            config: vec![serde_json::json!(edited_config)].into(),
+            config: vec![serde_json::json!(edited_config)],
         },
     };
 
@@ -232,14 +228,12 @@ pub async fn put_modul_source(
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
     use crate::test_helper::tests_utils::test_state;
 
     #[tokio::test]
-
     async fn test_api_modules_crud() {
         let state = test_state().await;
 

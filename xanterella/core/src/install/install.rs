@@ -8,7 +8,6 @@ pub struct XanterellaInstall<C: CommandRunner> {
 
 impl<C: CommandRunner> XanterellaInstall<C> {
     #[allow(clippy::new_without_default)]
-
     pub fn new(xanterella: Xanterella<C>) -> Self {
         XanterellaInstall {
             xanterella,

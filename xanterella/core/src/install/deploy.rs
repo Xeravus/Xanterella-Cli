@@ -25,7 +25,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
     }
 
     #[allow(unused)]
-
     fn nix_copy(&mut self) -> Result<(), EventsFailed> {
         self.xanterella.log_event(Events::RunNixCopy);
 
@@ -179,7 +178,6 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
@@ -189,7 +187,6 @@ mod tests {
     };
 
     #[test]
-
     fn test_mock_nix_build() {
         let mut mock = MockCommandRunner::new();
 
@@ -210,7 +207,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_nix_copy() {
         let mut mock = MockCommandRunner::new();
 
@@ -231,7 +227,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_prep_sys() {
         let mut mock = MockCommandRunner::new();
 
@@ -263,7 +258,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_activate_sys() {
         let mut mock = MockCommandRunner::new();
 
@@ -284,7 +278,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_activate_bootloader() {
         let mut mock = MockCommandRunner::new();
 
@@ -305,7 +298,6 @@ mod tests {
     }
 
     #[test]
-
     fn test_mock_reboot_sys() {
         let mut mock = MockCommandRunner::new();
 

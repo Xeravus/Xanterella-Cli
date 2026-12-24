@@ -35,7 +35,6 @@ async fn request(router: &Router, method: Method, path: &str, payload: Option<Va
 }
 
 #[tokio::test]
-
 async fn extracts_flake_into_sqlite_and_clears_all_resources() {
     let dir = support::TestDir::new();
 
@@ -71,7 +70,6 @@ async fn extracts_flake_into_sqlite_and_clears_all_resources() {
 }
 
 #[tokio::test]
-
 async fn raw_files_round_trip_preserves_bytes_and_masks_binary_list_content() {
     let router = create_app(test_state().await);
 
@@ -101,7 +99,6 @@ async fn raw_files_round_trip_preserves_bytes_and_masks_binary_list_content() {
 }
 
 #[tokio::test]
-
 async fn templates_round_trip_through_router_and_database() {
     let router = create_app(test_state().await);
 
@@ -125,7 +122,6 @@ async fn templates_round_trip_through_router_and_database() {
 }
 
 #[tokio::test]
-
 async fn nix_check_settings_round_trip_through_the_router() {
     let router = create_app(test_state().await);
 
@@ -143,7 +139,6 @@ async fn nix_check_settings_round_trip_through_the_router() {
 }
 
 #[tokio::test]
-
 async fn zero_pause_is_rejected_without_changing_the_previous_setting() {
     let router = create_app(test_state().await);
 
@@ -159,7 +154,6 @@ async fn zero_pause_is_rejected_without_changing_the_previous_setting() {
 }
 
 #[tokio::test]
-
 async fn git_provider_is_read_only() {
     let router = create_app(test_state().await);
 
@@ -177,7 +171,6 @@ async fn git_provider_is_read_only() {
 }
 
 #[tokio::test]
-
 async fn template_editor_preserves_source_on_conflicts_and_parse_errors() {
     let router = create_app(test_state().await);
 
@@ -215,7 +208,6 @@ async fn template_editor_preserves_source_on_conflicts_and_parse_errors() {
 }
 
 #[tokio::test]
-
 async fn inventory_editor_round_trips_each_source_field() {
     let dir = support::TestDir::new();
 
@@ -261,4 +253,89 @@ async fn inventory_editor_round_trips_each_source_field() {
 
         request(&router, Method::PUT, path, Some(body), StatusCode::CONFLICT).await;
     }
+}
+
+#[tokio::test]
+async fn inventory_imports_detect_new_unchanged_and_modified_entries() {
+    let router = create_app(test_state().await);
+    let cases = [
+        (
+            "hosts",
+            json!({
+                "hostname":"example", "ip":"127.0.0.1", "system":"x86_64-linux", "remote_deploy":false,
+                "profiles":[], "hardware":[], "options":[], "config":[], "imports":[]
+            }),
+            "ip",
+            json!("192.0.2.1"),
+        ),
+        (
+            "modules",
+            json!({"name":"example","category":"tools","desc":"test","options":[],"config":[]}),
+            "config",
+            json!([{"Bool":true}]),
+        ),
+        ("profiles", json!({"name":"example","dir":"base","options":[]}), "options", json!([{"Bool":false}])),
+        ("templates", json!({"name":"example","path":"example.nix","config":[]}), "config", json!([{"AttrSet":{}}])),
+        ("packages", json!({"name":"example","url":"path:./local","flake":true,"follows":[]}), "flake", json!(false)),
+        (
+            "raw",
+            json!({"name":"example","path":"notes.txt","content":[65],"readable":true}),
+            "content",
+            json!([66, 67]),
+        ),
+    ];
+
+    for (kind, mut payload, field, replacement) in cases {
+        let hash_path = format!("/{kind}/hash");
+        let update = format!("/{kind}/update");
+        let item = format!("/{kind}/example");
+        let probe = json!({"name":"example","hash":"unknown"});
+        let outcome = request(&router, Method::POST, &hash_path, Some(probe), StatusCode::OK).await;
+        assert_eq!(outcome, "Created", "{kind}");
+
+        request(&router, Method::POST, &update, Some(payload.clone()), StatusCode::OK).await;
+        let original = request(&router, Method::GET, &item, None, StatusCode::OK).await;
+        let original_hash = json!({"name":"example","hash":original["hash"]});
+        let outcome = request(&router, Method::POST, &hash_path, Some(original_hash.clone()), StatusCode::OK).await;
+        assert_eq!(outcome, "Unchanged", "{kind}");
+        request(&router, Method::POST, &update, Some(payload.clone()), StatusCode::OK).await;
+        assert_eq!(request(&router, Method::GET, &item, None, StatusCode::OK).await, original);
+
+        payload[field] = replacement.clone();
+        request(&router, Method::POST, &update, Some(payload), StatusCode::OK).await;
+        let edited = request(&router, Method::GET, &item, None, StatusCode::OK).await;
+        assert_eq!(edited[field], replacement, "{kind}");
+        assert_eq!(edited["id"], original["id"]);
+        assert_ne!(edited["hash"], original["hash"]);
+        let outcome = request(&router, Method::POST, &hash_path, Some(original_hash), StatusCode::OK).await;
+        assert_eq!(outcome, "Updated", "{kind}");
+        request(&router, Method::DELETE, &item, None, StatusCode::OK).await;
+        request(&router, Method::GET, &item, None, StatusCode::NOT_FOUND).await;
+    }
+}
+
+#[tokio::test]
+async fn generation_history_shows_latest_run_first_and_tracks_status_changes() {
+    let router = create_app(test_state().await);
+    let history = "/generations/list";
+    let empty = request(&router, Method::GET, history, None, StatusCode::OK).await;
+    assert_eq!(empty["generations"], json!([]));
+    request(&router, Method::GET, "/generations/1", None, StatusCode::NOT_FOUND).await;
+    for status in ["Finished", "Failed", "Unchanged"] {
+        request(&router, Method::GET, "/generations", None, StatusCode::OK).await;
+        let list = request(&router, Method::GET, history, None, StatusCode::OK).await;
+        let latest = &list["generations"][0];
+        assert_eq!(latest["status"], "Started");
+        let id = latest["id"].as_i64().unwrap();
+        let body = json!({"id":id,"status":status});
+        let result = request(&router, Method::POST, "/generations", Some(body), StatusCode::OK).await;
+        assert_eq!(result["new_status"], status);
+        let run = request(&router, Method::GET, &format!("/generations/{id}"), None, StatusCode::OK).await;
+        assert_eq!(run["status"], status);
+        assert_eq!(run["date"], latest["date"]);
+    }
+    let list = request(&router, Method::GET, history, None, StatusCode::OK).await;
+    assert_eq!(list["len"], 3);
+    assert_eq!(list["generations"][0]["status"], "Unchanged");
+    assert_eq!(list["generations"][2]["status"], "Finished");
 }

@@ -54,7 +54,6 @@ async fn start(root: &Path, id: i64) -> Result<GitManager<CheckedOut>, EventsFai
 }
 
 #[tokio::test]
-
 async fn proposals_in_the_same_checkout_start_from_latest_remote_main() {
     let dir = support::TestDir::new();
 
@@ -110,7 +109,6 @@ async fn proposals_in_the_same_checkout_start_from_latest_remote_main() {
 }
 
 #[tokio::test]
-
 async fn unchanged_checkout_has_no_proposal_to_commit() {
     let dir = support::TestDir::new();
 
@@ -128,7 +126,6 @@ async fn unchanged_checkout_has_no_proposal_to_commit() {
 }
 
 #[tokio::test]
-
 async fn both_cleanliness_checks_reject_untracked_files() {
     let dir = support::TestDir::new();
 
@@ -148,7 +145,6 @@ async fn both_cleanliness_checks_reject_untracked_files() {
 }
 
 #[tokio::test]
-
 async fn reset_restores_staged_files_and_allows_the_next_generation() {
     let dir = support::TestDir::new();
 

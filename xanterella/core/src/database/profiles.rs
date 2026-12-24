@@ -216,7 +216,6 @@ impl Database {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use serde_json::json;
@@ -228,7 +227,6 @@ mod tests {
     };
 
     #[tokio::test]
-
     async fn db_add_profile_and_list_profiles() {
         let db = setup_test_db().await;
 
@@ -254,7 +252,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_get_profile_edge_cases() {
         let db = setup_test_db().await;
 
@@ -276,7 +273,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_delete_profile_edge_cases() {
         let db = setup_test_db().await;
 
@@ -298,7 +294,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_profile_options_crud() {
         let db = setup_test_db().await;
 
@@ -334,7 +329,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_profile_get_hosts() {
         let db = setup_test_db().await;
 

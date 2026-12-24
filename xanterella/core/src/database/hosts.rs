@@ -274,7 +274,6 @@ impl Database {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use serde_json::json;
@@ -283,7 +282,6 @@ mod tests {
     use crate::{database::tests_utils::setup_test_db, prolyxena::CreateHost};
 
     #[tokio::test]
-
     async fn db_add_host_and_list_hosts() {
         let db = setup_test_db().await;
 
@@ -333,7 +331,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_add_duplicate_host_fails() {
         let db = setup_test_db().await;
 
@@ -379,7 +376,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_get_host_edge_cases() {
         let db = setup_test_db().await;
 
@@ -417,7 +413,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_delete_host_edge_cases() {
         let db = setup_test_db().await;
 
@@ -455,7 +450,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_profiles_crud() {
         let db = setup_test_db().await;
 
@@ -507,7 +501,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_options_crud() {
         let db = setup_test_db().await;
 

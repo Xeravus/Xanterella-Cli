@@ -31,7 +31,6 @@ impl<C: CommandRunner> Xanterella<C> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use crate::{
@@ -41,7 +40,6 @@ mod tests {
     };
 
     #[test]
-
     fn test_mock_check_nix_flake() {
         let mut mock = MockCommandRunner::new();
 
@@ -62,7 +60,6 @@ mod tests {
     }
 
     #[test]
-
     fn failed_flake_check_preserves_nix_diagnostic() {
         let mut mock = MockCommandRunner::new();
 
@@ -74,7 +71,6 @@ mod tests {
     }
 
     #[test]
-
     fn debug_mode_skips_the_external_check() {
         let mut app = mock_app(MockCommandRunner::new());
 

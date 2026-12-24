@@ -194,7 +194,6 @@ impl Database {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use serde_json::json;
@@ -202,7 +201,6 @@ mod tests {
     use crate::{database::tests_utils::setup_test_db, prolyxena::CreateModul};
 
     #[tokio::test]
-
     async fn db_add_modul_and_list_modul() {
         let db = setup_test_db().await;
 
@@ -236,7 +234,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_get_modul() {
         let db = setup_test_db().await;
 
@@ -260,7 +257,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_list_modules_category() {
         let db = setup_test_db().await;
 
@@ -304,7 +300,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_delete_modul() {
         let db = setup_test_db().await;
 

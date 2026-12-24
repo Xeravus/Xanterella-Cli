@@ -17,14 +17,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
-
 pub struct ApiProfilesResponse {
     pub len: i64,
     pub profiles: Vec<ProfilesResponse>,
 }
 
 #[derive(Clone, Serialize)]
-
 pub struct ProfilesResponse {
     pub id: i64,
     pub name: String,
@@ -52,7 +50,6 @@ impl TryFrom<DBProfile> for ProfilesResponse {
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct ProfilesRequest {
     pub source: String,
     pub hash: Option<String>,
@@ -212,7 +209,7 @@ pub async fn get_profile_source(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let source = ProfilesResponse::try_from(
-        state.db.get_profile(&name).await.map_err(|_| ApiError::InternalError)?.ok_or_else(|| ApiError::NotFound)?,
+        state.db.get_profile(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
     )?;
 
     Ok(Json(json!({
@@ -237,7 +234,7 @@ pub async fn put_profile_source(
     let edited_profile = CreateProfile {
         name: source.name,
         dir: source.dir,
-        options: vec![serde_json::json!(edited_config)].into(),
+        options: vec![serde_json::json!(edited_config)],
     };
 
     let hash = state
@@ -254,14 +251,12 @@ pub async fn put_profile_source(
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
     use crate::test_helper::tests_utils::test_state;
 
     #[tokio::test]
-
     async fn test_api_profiles_crud() {
         let state = test_state().await;
 

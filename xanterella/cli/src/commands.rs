@@ -21,7 +21,6 @@ use crate::{
 };
 
 #[derive(Debug, Error)]
-
 pub enum CliError {
     #[error("Import Fehlgeschlagen: {0}")]
     Import(#[from] ImportError),
@@ -38,14 +37,12 @@ pub enum CliError {
 #[derive(Parser)]
 #[command(name = "Xanterella")]
 #[command(about = "Verwaltung der Nix & Nixos Configuration von Xanterella für einen und mehrere Hosts", long_about = None)]
-
 pub struct Cli {
     #[command(subcommand)]
     command: Commands,
 }
 
 #[derive(Subcommand)]
-
 pub enum Commands {
     Extract {
         #[arg(short, long)]
@@ -151,7 +148,6 @@ pub enum Commands {
 }
 
 #[derive(Clone, ValueEnum)]
-
 pub enum DisplayOption {
     Simple,
     Default,
@@ -160,7 +156,6 @@ pub enum DisplayOption {
 }
 
 #[derive(Subcommand)]
-
 pub enum CommandsGenerations {
     Show {
         #[arg(value_enum, default_value_t = DisplayOption::Default)]
@@ -169,7 +164,6 @@ pub enum CommandsGenerations {
 }
 
 #[derive(Subcommand)]
-
 pub enum CommandInfoActions {
     Hosts,
     Profiles,
@@ -180,7 +174,6 @@ pub enum CommandInfoActions {
 }
 
 #[derive(Subcommand)]
-
 pub enum CommandsSettingsActions {
     Show {
         #[command(subcommand)]
@@ -193,14 +186,12 @@ pub enum CommandsSettingsActions {
 }
 
 #[derive(Subcommand)]
-
 pub enum CommandsSettingsActionsShow {
     FlakeCheck,
     GitProvider,
 }
 
 #[derive(Subcommand)]
-
 pub enum CommandsSettingsActionsChange {
     FlakeCheck {
         #[command(subcommand)]
@@ -209,7 +200,6 @@ pub enum CommandsSettingsActionsChange {
 }
 
 #[derive(Subcommand)]
-
 pub enum CommandsSettingsActionsChangeFlakeCheck {
     Enable,
     Disable,
@@ -220,7 +210,6 @@ pub enum CommandsSettingsActionsChangeFlakeCheck {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn cli_parse() -> Result<(), CliError> {
     let cli = Cli::parse();
 
@@ -385,7 +374,6 @@ pub async fn cli_parse() -> Result<(), CliError> {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use clap::CommandFactory;
@@ -393,7 +381,6 @@ mod tests {
     use super::*;
 
     #[test]
-
     fn verify_cli() {
         Cli::command().debug_assert();
     }

@@ -9,7 +9,6 @@ use xanterella_core::{
 use crate::get_url;
 
 #[derive(Debug, Error)]
-
 pub enum SettingsError {
     #[error("Request-Fehler: Request fehlgeschlagen: {source}")]
     Request {
@@ -19,7 +18,6 @@ pub enum SettingsError {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), SettingsError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 
@@ -61,7 +59,6 @@ pub async fn get_setting(url: Option<&str>, setting: SettingKey) -> Result<(), S
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn change_setting(url: Option<&str>, setting: SettingValue) -> Result<(), SettingsError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 

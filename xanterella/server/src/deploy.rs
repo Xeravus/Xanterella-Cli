@@ -8,7 +8,6 @@ use xanterella_core::xanterella::{EventFormat, EventState};
 use crate::{ApiError, AppState};
 
 #[derive(Deserialize)]
-
 pub struct DeployPayload {
     pub hosts: Vec<String>,
 }

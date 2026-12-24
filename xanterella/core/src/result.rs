@@ -1,5 +1,4 @@
 #[derive(Debug, Clone, PartialEq)]
-
 pub enum EventsFailed {
     /// Generall Errors
     Failed(String),
@@ -84,7 +83,6 @@ pub enum EventsFailed {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-
 pub enum Events {
     /// Utils
     /// utils/Git.rs

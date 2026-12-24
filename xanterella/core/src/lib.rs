@@ -17,7 +17,6 @@ pub use result::{Events, EventsFailed};
 pub use xanterella::Xanterella;
 
 #[cfg(test)]
-
 pub(crate) mod test_helpers {
 
     use std::{
@@ -51,13 +50,11 @@ pub(crate) mod test_helpers {
     }
 
     /// Kurzform für den häufigsten Fall (Erfolg)
-
     pub fn mock_ok(stdout: &str) -> IoResult<Output> {
         mock_output(0, stdout, "")
     }
 
     /// Kurzform für Fehlerfälle
-
     pub fn mock_err(stderr: &str) -> IoResult<Output> {
         mock_output(1, "", stderr)
     }

@@ -18,7 +18,6 @@ fn validated_hash<T: serde::Serialize + crate::prolyxena::CheckValidity>(value: 
 }
 
 #[cfg(test)]
-
 mod tests_utils {
 
     use sqlx::sqlite::SqlitePoolOptions;
@@ -38,7 +37,6 @@ mod tests_utils {
 }
 
 #[cfg(test)]
-
 mod save_hash_tests {
 
     use serde_json::json;
@@ -50,7 +48,6 @@ mod save_hash_tests {
     };
 
     #[tokio::test]
-
     async fn save_hash_updates_only_the_expected_revision() {
         let db = setup_test_db().await;
 

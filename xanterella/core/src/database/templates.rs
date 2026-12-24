@@ -169,13 +169,11 @@ impl Database {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use crate::{database::tests_utils::setup_test_db, prolyxena::CreateTemplate};
 
     #[tokio::test]
-
     async fn db_add_template() {
         let db = setup_test_db().await;
 
@@ -193,7 +191,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_add_template_and_list_template() {
         let db = setup_test_db().await;
 
@@ -217,7 +214,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_add_duplicate_fails() {
         let db = setup_test_db().await;
 
@@ -243,7 +239,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_get_template_edge_cases() {
         let db = setup_test_db().await;
 
@@ -271,7 +266,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn db_delete_template_edge_cases() {
         let db = setup_test_db().await;
 

@@ -22,7 +22,6 @@ impl Database {
     }
 
     /// Returns every generation started during this UTC Unix second, newest ID first.
-
     pub async fn get_generations(&self, date: i64) -> Result<Vec<DBGeneration>, sqlx::Error> {
         sqlx::query_as(
             r#"
@@ -87,14 +86,12 @@ impl Database {
 }
 
 #[cfg(test)]
-
 mod tests {
 
     use super::*;
     use crate::database::tests_utils::setup_test_db;
 
     #[tokio::test]
-
     async fn generation_lifecycle() {
         let db = setup_test_db().await;
 
@@ -135,7 +132,6 @@ mod tests {
     }
 
     #[tokio::test]
-
     async fn timestamp_lookup_keeps_runs_started_in_the_same_second() {
         let db = setup_test_db().await;
 

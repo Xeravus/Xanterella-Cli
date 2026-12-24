@@ -24,7 +24,6 @@ fn info(endpoint: &str, command: &str, format: &str, status: usize, body: Value)
 }
 
 #[test]
-
 fn json_lists_use_the_server_field_names_and_preserve_values() {
     for (command, key, item) in [
         ("hosts", "hosts", json!({"hostname":"atlas","ip":"10.0.0.1","system":"x86_64-linux","remote_deploy":true})),
@@ -50,7 +49,6 @@ fn json_lists_use_the_server_field_names_and_preserve_values() {
 }
 
 #[test]
-
 fn empty_lists_remain_machine_readable_in_json_and_toml() {
     for (command, key) in [
         ("hosts", "hosts"),
@@ -80,7 +78,6 @@ fn empty_lists_remain_machine_readable_in_json_and_toml() {
 }
 
 #[test]
-
 fn raw_tables_show_the_readability_column_and_value() {
     for format in ["simple", "default"] {
         let body = json!({"len":1,"raw":[{"name":"icon","path":"icon.bin","readable":false}]});
@@ -98,7 +95,6 @@ fn raw_tables_show_the_readability_column_and_value() {
 }
 
 #[test]
-
 fn invalid_response_reports_an_error_without_announcing_success() {
     let output = info("/raw", "raw-files", "json", 200, json!({"raws":[]}));
 
@@ -114,7 +110,6 @@ fn invalid_response_reports_an_error_without_announcing_success() {
 }
 
 #[test]
-
 fn http_failure_returns_a_failing_exit_status() {
     let output = info("/raw", "raw-files", "json", 500, json!({}));
 

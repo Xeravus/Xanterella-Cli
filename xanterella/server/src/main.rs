@@ -32,7 +32,6 @@ pub struct AppState {
 
 #[allow(unused)]
 #[derive(Debug)]
-
 pub enum ApiError {
     NotFound,
     InvalidInput(String),
@@ -60,7 +59,6 @@ impl IntoResponse for ApiError {
 }
 
 #[tokio::main]
-
 async fn main() {
     let (tx, _rx) = broadcast::channel::<EventFormat>(100);
 

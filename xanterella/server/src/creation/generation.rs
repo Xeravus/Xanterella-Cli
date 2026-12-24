@@ -14,14 +14,12 @@ use xanterella_core::{
 use crate::{ApiError, AppState};
 
 #[derive(Serialize)]
-
 pub struct ApiGenerationResponse {
     pub len: i64,
     pub generations: Vec<GenerationsResponse>,
 }
 
 #[derive(Clone, Serialize)]
-
 pub struct GenerationsResponse {
     pub id: i64,
     pub date: i64,
@@ -29,7 +27,6 @@ pub struct GenerationsResponse {
 }
 
 #[derive(Serialize, Deserialize)]
-
 pub struct GenerationUpdate {
     pub id: i64,
     pub status: GenerationStatus,

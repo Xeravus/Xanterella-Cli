@@ -9,7 +9,6 @@ use xanterella_core::{
 use crate::get_url;
 
 #[derive(Debug, Error)]
-
 pub enum RequestError {
     #[error("Request-Fehler: Request fehlgeschlagen: {source}")]
     Request {
@@ -21,7 +20,6 @@ pub enum RequestError {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn request_clear(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 
@@ -51,7 +49,6 @@ pub async fn request_clear(url: Option<&str>) -> Result<(), RequestError> {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn request_generate(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 
@@ -81,7 +78,6 @@ pub async fn request_generate(url: Option<&str>) -> Result<(), RequestError> {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn request_wipe(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 
@@ -111,7 +107,6 @@ pub async fn request_wipe(url: Option<&str>) -> Result<(), RequestError> {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn request_check(url: Option<&str>) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 
@@ -141,7 +136,6 @@ pub async fn request_check(url: Option<&str>) -> Result<(), RequestError> {
 }
 
 #[allow(clippy::result_unit_err)]
-
 pub async fn request_deployment<T: AsRef<str>>(url: Option<&str>, hosts: &[T]) -> Result<(), RequestError> {
     let (_app, config) = Xanterella::init(RealCommandRunner, Device::Cli);
 
