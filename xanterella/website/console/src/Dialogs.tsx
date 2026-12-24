@@ -226,21 +226,6 @@ export function Dialog({
             </details>
           )}
           <footer>
-            {state.kind === "hosts" && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api(
-                      "ping/" + encodeURIComponent(String(state.row.ip)),
-                    );
-                    notice("Host erreichbar.");
-                  })
-                }
-              >
-                Ping prüfen
-              </button>
-            )}
             <button
               class="danger"
               disabled={busy}

@@ -339,3 +339,20 @@ async fn generation_history_shows_latest_run_first_and_tracks_status_changes() {
     assert_eq!(list["generations"][0]["status"], "Unchanged");
     assert_eq!(list["generations"][2]["status"], "Finished");
 }
+
+#[tokio::test]
+async fn package_editor_rejects_non_attribute_sets_without_changing_the_revision() {
+    let router = create_app(test_state().await);
+    let package = json!({"name":"tools","url":"path:./tools","flake":true,"follows":[]});
+    request(&router, Method::POST, "/packages/create", Some(package), StatusCode::OK).await;
+    let path = "/packages/tools/source";
+    let original = request(&router, Method::GET, path, None, StatusCode::OK).await;
+    for source in ["true", "[]", "\"nixpkgs\""] {
+        let body = json!({"source":source,"hash":original["hash"]});
+        let error = request(&router, Method::PUT, path, Some(body), StatusCode::UNPROCESSABLE_ENTITY).await;
+        assert!(error["error"].as_str().unwrap().contains("Attributset"));
+        assert_eq!(request(&router, Method::GET, path, None, StatusCode::OK).await, original);
+    }
+    let body = json!({"source":"{}","hash":original["hash"]});
+    request(&router, Method::PUT, path, Some(body), StatusCode::OK).await;
+}

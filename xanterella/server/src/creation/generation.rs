@@ -90,6 +90,8 @@ pub async fn update_generation(
 
     if affected == 0 {
         return Err(ApiError::Conflict);
+    } else if affected > 1 {
+        return Err(ApiError::InternalError);
     }
 
     let _ = state.tx.send(EventFormat {
