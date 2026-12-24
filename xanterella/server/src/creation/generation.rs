@@ -43,23 +43,7 @@ impl From<DBGeneration> for GenerationsResponse {
 }
 
 pub async fn create_generation(State(state): State<Arc<AppState>>) -> Result<Json<serde_json::Value>, ApiError> {
-    let last_id = state.db.get_last_generation().await.map_err(|err| {
-        eprintln!("DB-Error: Could not extract last ID of all generations: {}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let last_id = match last_id {
-        Some(id) => id + 1,
-        None => 0,
-    };
-
-    let _ = state.tx.send(EventFormat {
-        state: EventState::Run,
-        step: format!("Start Run '{}'", last_id),
-    });
-
-    state.db.add_generation().await.map_err(|err| {
+    let id = state.db.add_generation().await.map_err(|err| {
         eprintln!("DB-Error: Could not create new run/generation: {}", err);
 
         ApiError::InternalError
@@ -67,12 +51,12 @@ pub async fn create_generation(State(state): State<Arc<AppState>>) -> Result<Jso
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
-        step: format!("Started Run '{}'", last_id),
+        step: format!("Started Run '{}'", id),
     });
 
     Ok(Json(json!({
         "status": "success",
-        "id": last_id,
+        "id": id,
     })))
 }
 
@@ -93,7 +77,7 @@ pub async fn update_generation(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<GenerationUpdate>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    state.db.update_generation_status(payload.id, &payload.status).await.map_err(|err| {
+    let affected = state.db.update_generation_status(payload.id, &payload.status).await.map_err(|err| {
         eprintln!(
             "DB-Error: Could not update run/generation '{}' from 'started' to '{}': {}",
             payload.id,
@@ -103,6 +87,10 @@ pub async fn update_generation(
 
         ApiError::InternalError
     })?;
+
+    if affected == 0 {
+        return Err(ApiError::Conflict);
+    }
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Action,

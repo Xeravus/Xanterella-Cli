@@ -32,12 +32,7 @@ pub enum GenerationStatus {
 impl GenerationStatus {
     #[allow(clippy::inherent_to_string)]
     pub fn to_string(self) -> String {
-        match self {
-            GenerationStatus::Started => String::from("Started"),
-            GenerationStatus::Failed => String::from("Failed"),
-            GenerationStatus::Unchanged => String::from("Unchanged"),
-            GenerationStatus::Finished => String::from("Finished"),
-        }
+        String::from(self.to_str())
     }
 
     pub fn to_str(&self) -> &str {

@@ -2,7 +2,7 @@ use std::{convert::Infallible, fs::remove_dir_all, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::State,
     response::{
         Html, IntoResponse, Sse,
         sse::{Event, KeepAlive},
@@ -13,7 +13,6 @@ use prolyxena::engine::lexer::vfs::*;
 use serde_json::{Value, json};
 use tokio_stream::{Stream, StreamExt, wrappers::BroadcastStream};
 use xanterella_core::{
-    XanterellaInstall,
     prolyxena::Nixtractor,
     xanterella::{EventFormat, EventState},
 };
@@ -123,24 +122,6 @@ pub async fn event_stream(State(state): State<Arc<AppState>>) -> Sse<impl Stream
     });
 
     Sse::new(stream).keep_alive(KeepAlive::default())
-}
-
-pub async fn get_ping(State(state): State<Arc<AppState>>, Path(ip): Path<String>) -> Result<Json<Value>, ApiError> {
-    let mut install = XanterellaInstall::new(state.xanterella.clone());
-
-    install.xanterella.set_sender(state.tx.clone());
-
-    install.set_ip(&ip);
-
-    let result = tokio::task::spawn_blocking(move || install.ping()).await.map_err(|_| ApiError::InternalError)?;
-
-    match result {
-        Ok(_) => Ok(Json(json!({
-            "status": "ok",
-            "ip": ip,
-        }))),
-        Err(_) => Err(ApiError::InternalError),
-    }
 }
 
 pub async fn wipe_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {

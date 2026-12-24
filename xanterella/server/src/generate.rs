@@ -19,7 +19,7 @@ use crate::{ApiError, AppState, NixChecking, config::check_config};
 
 pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let lock = Arc::clone(&state.lock).try_lock_owned().map_err(|_| {
-        eprintln!("Generation-Fehler: Run could be started due to another currently running");
+        eprintln!("Generation-Fehler: Run could not be started due to another currently running");
 
         ApiError::Conflict
     })?;
