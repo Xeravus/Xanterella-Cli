@@ -27,6 +27,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Check
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/target
         run: nix develop .#xanterella --command bash -c "cd xanterella && cargo check"
 
   xanterella2:
@@ -40,6 +42,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Tests
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/target
         run: nix develop .#xanterella --command bash -c "cd xanterella && cargo test"
 
   xanterella3:
@@ -67,6 +71,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Check
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/target
         run: nix develop .#prolyxena --command bash -c "cd prolyxena && cargo check"
 
   prolyxena2:
@@ -80,6 +86,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Tests
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/target
         run: nix develop .#prolyxena --command bash -c "cd prolyxena && cargo test"
 
   prolyxena3:

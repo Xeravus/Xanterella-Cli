@@ -16,6 +16,7 @@ import {
   type Page,
   type Row,
 } from "./model";
+import { SourceEditor, type EditorTarget } from "./SourceEditor";
 import "./style.css";
 
 const pages = {
@@ -29,7 +30,7 @@ function currentPage(): Page {
   return Object.hasOwn(pages, key) ? (key as Page) : "overview";
 }
 type Log = {
-  state: "Run" | "Finish" | "Failed";
+  state: "Run" | "Finish" | "Failed" | "Action";
   step: string;
   time: string;
   id: number;
@@ -53,6 +54,7 @@ function App() {
     [updated, setUpdated] = useState(""),
     [dialog, setDialog] = useState<DialogState | null>(null),
     [message, setMessage] = useState("");
+  const [editor, setEditor] = useState<EditorTarget | null>(null);
   const version = useRef(0);
   async function refresh() {
     const token = ++version.current;
@@ -99,7 +101,7 @@ function App() {
       try {
         const event = JSON.parse(e.data);
         if (
-          !["Run", "Finish", "Failed"].includes(event.state) ||
+          !["Run", "Finish", "Failed", "Action"].includes(event.state) ||
           typeof event.step !== "string"
         )
           return;
@@ -152,7 +154,7 @@ function App() {
           ? "dir"
           : kind === "modules"
             ? "category"
-            : "path";
+            : kind === "packages" ? "url" : "path";
     return (
       <section class="panel">
         <div class="panelHead">
@@ -197,10 +199,12 @@ function App() {
                       dir: "Verzeichnis",
                       category: "Kategorie",
                       path: "Pfad",
+                      url: "URL",
                     }[attr]
                   }
                 </th>
                 {kind === "hosts" && <th>Architektur</th>}
+                {kind !== "raw" && <th>Quelltext</th>}
               </tr>
             </thead>
             <tbody>
@@ -220,6 +224,7 @@ function App() {
                       <span class="tag">{row.system}</span>
                     </td>
                   )}
+                  {kind !== "raw" && <td><button onClick={() => setEditor({kind, row})}>Bearbeiten</button></td>}
                 </tr>
               ))}
             </tbody>
@@ -277,6 +282,7 @@ function App() {
                     {
                       {
                         Run: "Gestartet",
+                        Action: "Aktion",
                         Finish: "Abgeschlossen",
                         Failed: "Fehlgeschlagen",
                       }[l.state]
@@ -455,6 +461,7 @@ function App() {
           Inventar wird geladen …
         </div>
       )}
+      {editor && <SourceEditor {...editor} close={() => setEditor(null)} changed={refresh} />}
       {dialog && (
         <Dialog
           state={dialog}

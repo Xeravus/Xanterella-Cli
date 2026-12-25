@@ -98,6 +98,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Check
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/target
         run: nix develop .#xanterella --command bash -c "cd xanterella && cargo check --release"
 
   xanterella-clippy:
@@ -111,6 +113,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Clippy
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/target
         run: nix develop .#xanterella --command bash -c "cd xanterella && cargo clippy -- -D warnings"
 
   xanterella-test:
@@ -124,6 +128,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Test
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/target
         run: nix develop .#xanterella --command bash -c "cd xanterella && cargo test -- --include-ignored"
 
   xanterella-tarpaulin:
@@ -137,7 +143,9 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Tarpaulin
-        run: nix develop .#xanterella --command bash -c "cd xanterella && cargo tarpaulin --fail-under 60"
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/tarpaulin
+        run: nix develop .#xanterella --command bash -c 'cd xanterella && cargo tarpaulin --skip-clean --target-dir "$CARGO_TARGET_DIR" --fail-under 60'
 
   xanterella-doc:
     name: Xanterella Doc Check (Cleanup)
@@ -150,6 +158,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Doc (Documentation Check)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/xanterella/target
         run: nix develop .#xanterella --command bash -c "cd xanterella && RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --document-private-items"
 
   xanterella-build:
@@ -242,6 +252,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Check
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/target
         run: nix develop .#prolyxena --command bash -c "cd prolyxena && cargo check --release"
 
   prolyxena-clippy:
@@ -255,6 +267,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Clippy
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/target
         run: nix develop .#prolyxena --command bash -c "cd prolyxena && cargo clippy -- -D warnings"
 
   prolyxena-test:
@@ -268,6 +282,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Test
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/target
         run: nix develop .#prolyxena --command bash -c "cd prolyxena && cargo test -- --include-ignored"
 
   prolyxena-tarpaulin:
@@ -281,7 +297,9 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Tarpaulin
-        run: nix develop .#prolyxena --command bash -c "cd prolyxena && cargo tarpaulin --fail-under 60"
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/tarpaulin
+        run: nix develop .#prolyxena --command bash -c 'cd prolyxena && cargo tarpaulin --skip-clean --target-dir "$CARGO_TARGET_DIR" --fail-under 60'
 
   prolyxena-doc:
     name: Prolyxena Doc Check (Cleanup)
@@ -294,6 +312,8 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Cargo Doc (Documentation Check)
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/../cargo-cache/${{ github.repository }}/${{ github.event.pull_request.head.repo.id }}/prolyxena/target
         run: nix develop .#prolyxena --command bash -c "cd prolyxena && RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --document-private-items"
 
   prolyxena-build:
