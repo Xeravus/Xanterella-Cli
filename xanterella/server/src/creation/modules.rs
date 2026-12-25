@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
 pub struct ApiModulesResponse {
@@ -78,9 +78,8 @@ pub async fn create_modul(
         step: format!("Modul '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "modulname": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -100,9 +99,8 @@ pub async fn update_modul(
         step: format!("Modul '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "modulname": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -133,9 +131,8 @@ pub async fn delete_modul(
         step: format!("Modul '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "modulname": name
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 

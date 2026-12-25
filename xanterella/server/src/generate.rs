@@ -15,7 +15,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixChecking, config::check_config};
+use crate::{ApiError, ApiResponse, AppState, NixChecking, config::check_config};
 
 pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let lock = Arc::clone(&state.lock).try_lock_owned().map_err(|_| {
@@ -61,9 +61,8 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
 
     Ok((
         StatusCode::ACCEPTED,
-        Json(json!({
-            "status": "run started",
-            "generation": generation_id,
+        Json(json!(ApiResponse {
+            data: generation_id
         })),
     ))
 }

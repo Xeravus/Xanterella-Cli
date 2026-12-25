@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tokio::task::spawn_blocking;
 use xanterella_core::xanterella::{EventFormat, EventState};
 
-use crate::{ApiError, AppState};
+use crate::{ApiError, ApiResponse, ApiResponseStatus, AppState};
 
 pub async fn check_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
@@ -34,8 +34,7 @@ pub async fn check_config(State(state): State<Arc<AppState>>) -> Result<Json<Val
         step: "Checked Config".to_string(),
     });
 
-    Ok(Json(json!({
-                "status": "ok",
-                "check": "completed",
+    Ok(Json(json!(ApiResponse {
+        data: ApiResponseStatus::Success
     })))
 }

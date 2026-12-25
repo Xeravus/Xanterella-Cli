@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
 pub struct ApiProfilesResponse {
@@ -71,9 +71,8 @@ pub async fn create_profile(
         step: format!("Profile '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profilename": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -93,9 +92,8 @@ pub async fn update_profile(
         step: format!("Profile '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profilename": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -126,9 +124,8 @@ pub async fn delete_profile(
         step: format!("Profile '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profilename": name
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
@@ -175,9 +172,8 @@ pub async fn profile_add_option(
         step: format!("Added Option to Profile '{}'", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profile": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
@@ -198,9 +194,8 @@ pub async fn profile_remove_option(
         step: format!("Removed Option from Profile '{}'", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profile": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 

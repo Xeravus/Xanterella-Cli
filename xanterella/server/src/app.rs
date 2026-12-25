@@ -1,4 +1,4 @@
-use std::{convert::Infallible, fs::remove_dir_all, sync::Arc};
+use std::{collections::HashMap, convert::Infallible, fs::remove_dir_all, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -18,7 +18,7 @@ use xanterella_core::{
 };
 
 use crate::{
-    ApiError, AppState,
+    ApiError, ApiResponse, ApiResponseStatus, AppState,
     config::check_config,
     creation::{
         generation::{check_generation, create_generation, list_generations, update_generation},
@@ -128,8 +128,8 @@ pub async fn wipe_config(State(state): State<Arc<AppState>>) -> Result<Json<Valu
     let config = state.config.read().await;
 
     match remove_dir_all(&config.config_directory) {
-        Ok(_) => Ok(Json(json!({
-            "wipe": "success"
+        Ok(_) => Ok(Json(json!(ApiResponse {
+            data: ApiResponseStatus::Success
         }))),
         Err(err) => {
             eprintln!("Wipe-Fehler: {}", err);
@@ -239,9 +239,14 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
         step: "Synchronisation of Files".to_string(),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "message": format!("Synchronisiert: {} Hosts, {} Profiles, {} Modules, {} Templates, {} Packages", hosts.len(), profiles.len(), modules.len(), templates.len(), packages.len())
+    Ok(Json(json!(ApiResponse {
+        data: HashMap::from([
+            (String::from("Hosts"), hosts.len()),
+            (String::from("Profiles"), profiles.len()),
+            (String::from("Modules"), modules.len()),
+            (String::from("Templates"), templates.len()),
+            (String::from("Packages"), packages.len())
+        ])
     })))
 }
 
@@ -262,9 +267,8 @@ pub async fn clear(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Ap
         step: "Cleared DB".to_string(),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "message": clear,
+    Ok(Json(json!(ApiResponse {
+        data: clear
     })))
 }
 

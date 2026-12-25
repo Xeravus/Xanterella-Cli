@@ -13,7 +13,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState};
+use crate::{ApiError, ApiResponse, AppState};
 
 #[derive(Serialize)]
 pub struct ApiRawResponse {
@@ -64,9 +64,8 @@ pub async fn create_raw(
         step: format!("Raw '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -86,9 +85,8 @@ pub async fn update_raw(
         step: format!("Raw '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -116,9 +114,8 @@ pub async fn delete_raw(State(state): State<Arc<AppState>>, Path(name): Path<Str
         step: format!("Raw '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 

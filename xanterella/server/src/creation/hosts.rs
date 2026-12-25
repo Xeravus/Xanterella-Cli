@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
 pub struct ApiHostsResponse {
@@ -89,9 +89,8 @@ pub async fn create_host(
         step: format!("Host '{}' added", payload.hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": payload.hostname
+    Ok(Json(json!(ApiResponse {
+        data: payload.hostname
     })))
 }
 
@@ -111,9 +110,8 @@ pub async fn update_host(
         step: format!("Host '{}' updated", payload.hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": payload.hostname,
+    Ok(Json(json!(ApiResponse {
+        data: payload.hostname
     })))
 }
 
@@ -144,9 +142,8 @@ pub async fn delete_host(
         step: format!("Host '{}' deleted", hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": hostname
+    Ok(Json(json!(ApiResponse {
+        data: hostname
     })))
 }
 
@@ -193,9 +190,8 @@ pub async fn host_add_profile(
         step: format!("Added Profile to Host '{}'", hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": hostname,
+    Ok(Json(json!(ApiResponse {
+        data: hostname
     })))
 }
 
@@ -216,9 +212,8 @@ pub async fn host_remove_profile(
         step: format!("Removed Profile from Host '{}'", hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": hostname,
+    Ok(Json(json!(ApiResponse {
+        data: hostname
     })))
 }
 
@@ -239,9 +234,8 @@ pub async fn host_add_option(
         step: format!("Added Option to Host '{}'", hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": hostname,
+    Ok(Json(json!(ApiResponse {
+        data: hostname
     })))
 }
 
@@ -262,9 +256,8 @@ pub async fn host_remove_option(
         step: format!("Removed Option from Host '{}'", hostname),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "hostname": hostname,
+    Ok(Json(json!(ApiResponse {
+        data: hostname
     })))
 }
 

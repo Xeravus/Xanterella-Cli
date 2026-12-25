@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
 pub struct ApiPackagesResponse {
@@ -73,9 +73,8 @@ pub async fn create_package(
         step: format!("Package '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -95,9 +94,8 @@ pub async fn update_package(
         step: format!("Package '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -128,9 +126,8 @@ pub async fn delete_package(
         step: format!("Package '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 

@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
 
 #[derive(Serialize)]
 pub struct ApiTemplatesResponse {
@@ -67,9 +67,8 @@ pub async fn create_template(
         step: format!("Template '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -89,9 +88,8 @@ pub async fn update_template(
         step: format!("Template '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -122,9 +120,8 @@ pub async fn delete_template(
         step: format!("Template '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 

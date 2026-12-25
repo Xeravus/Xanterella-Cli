@@ -9,6 +9,7 @@ pub mod test_helper;
 use std::sync::Arc;
 
 use axum::{Json, http::StatusCode, response::IntoResponse};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::{Mutex, RwLock, broadcast};
 use xanterella_core::{
@@ -56,6 +57,16 @@ impl IntoResponse for ApiError {
 
         (status, body).into_response()
     }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ApiResponse<T> {
+    pub data: T,
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum ApiResponseStatus {
+    Success,
 }
 
 #[tokio::main]

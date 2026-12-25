@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use axum::{
     Json,
@@ -11,7 +11,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState};
+use crate::{ApiError, ApiResponse, AppState};
 
 #[derive(Serialize)]
 pub struct ApiGenerationResponse {
@@ -54,9 +54,8 @@ pub async fn create_generation(State(state): State<Arc<AppState>>) -> Result<Jso
         step: format!("Started Run '{}'", id),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "id": id,
+    Ok(Json(json!(ApiResponse {
+        data: id
     })))
 }
 
@@ -99,10 +98,11 @@ pub async fn update_generation(
         step: format!("Changes Generation '{}' to '{}'", payload.id, payload.status.to_str()),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "id": payload.id,
-        "new_status": &payload.status.to_string(),
+    Ok(Json(json!(ApiResponse {
+        data: HashMap::from([
+            (String::from("id"), payload.id.to_string()),
+            (String::from("New_Status"), payload.status.to_string())
+        ])
     })))
 }
 
