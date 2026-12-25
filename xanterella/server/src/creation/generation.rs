@@ -11,7 +11,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, ApiResponse, AppState};
+use crate::{ApiError, ApiResponse, AppState, log_err};
 
 #[derive(Serialize)]
 pub struct ApiGenerationResponse {
@@ -43,11 +43,7 @@ impl From<DBGeneration> for GenerationsResponse {
 }
 
 pub async fn create_generation(State(state): State<Arc<AppState>>) -> Result<Json<serde_json::Value>, ApiError> {
-    let id = state.db.add_generation().await.map_err(|err| {
-        eprintln!("DB-Error: Could not create new run/generation: {}", err);
-
-        ApiError::InternalError
-    })?;
+    let id = state.db.add_generation().await.map_err(log_err!("Generations", "Failed to add generation"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -60,7 +56,8 @@ pub async fn create_generation(State(state): State<Arc<AppState>>) -> Result<Jso
 }
 
 pub async fn list_generations(State(state): State<Arc<AppState>>) -> Result<Json<ApiGenerationResponse>, ApiError> {
-    let generations = state.db.list_generations().await.map_err(|_| ApiError::InternalError)?;
+    let generations =
+        state.db.list_generations().await.map_err(log_err!("Generations", "Failed to fetch generations"))?;
 
     let len = generations.len();
 
@@ -76,16 +73,12 @@ pub async fn update_generation(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<GenerationUpdate>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let affected = state.db.update_generation_status(payload.id, &payload.status).await.map_err(|err| {
-        eprintln!(
-            "DB-Error: Could not update run/generation '{}' from 'started' to '{}': {}",
-            payload.id,
-            payload.status.to_str(),
-            err
-        );
-
-        ApiError::InternalError
-    })?;
+    let affected = state.db.update_generation_status(payload.id, &payload.status).await.map_err(log_err!(
+        "Generations",
+        "Failed to update generation",
+        payload.id,
+        payload.status.to_str()
+    ))?;
 
     if affected == 0 {
         return Err(ApiError::Conflict);
@@ -110,7 +103,8 @@ pub async fn check_generation(
     State(state): State<Arc<AppState>>,
     Path(id): Path<i64>,
 ) -> Result<Json<DBGeneration>, ApiError> {
-    let generation = state.db.get_generation(id).await.map_err(|_| ApiError::InternalError)?;
+    let generation =
+        state.db.get_generation(id).await.map_err(log_err!("Generations", "Failed to fetch generation"))?;
 
     match generation {
         Some(g) => Ok(Json(g)),

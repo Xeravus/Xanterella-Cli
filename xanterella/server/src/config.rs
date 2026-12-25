@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tokio::task::spawn_blocking;
 use xanterella_core::xanterella::{EventFormat, EventState};
 
-use crate::{ApiError, ApiResponse, ApiResponseStatus, AppState};
+use crate::{ApiError, ApiResponse, ApiResponseStatus, AppState, log_err};
 
 pub async fn check_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
     let _ = state.tx.send(EventFormat {
@@ -18,16 +18,12 @@ pub async fn check_config(State(state): State<Arc<AppState>>) -> Result<Json<Val
     let config_dir = state.config.read().await.config_directory.clone();
 
     spawn_blocking(move || {
-        xanterella.check_nix_flake(config_dir).map_err(|err| {
-            eprintln!("Config-Fehler: Checking: {:#?}", err);
-
-            ApiError::InternalError
-        })?;
+        xanterella.check_nix_flake(config_dir).map_err(log_err!(@debug "Config", "Failed to check Nix flake"))?;
 
         Ok::<(), ApiError>(())
     })
     .await
-    .map_err(|_err| ApiError::InternalError)??;
+    .map_err(log_err!("Config", "Failed to join Nix check task"))??;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,

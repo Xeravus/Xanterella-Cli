@@ -15,7 +15,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, ApiResponse, AppState, NixChecking, config::check_config};
+use crate::{ApiError, ApiResponse, AppState, NixChecking, config::check_config, log_err};
 
 pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(StatusCode, Json<Value>), ApiError> {
     let lock = Arc::clone(&state.lock).try_lock_owned().map_err(|_| {
@@ -24,11 +24,7 @@ pub async fn generate_config(State(state): State<Arc<AppState>>) -> Result<(Stat
         ApiError::Conflict
     })?;
 
-    let generation_id = state.db.add_generation().await.map_err(|err| {
-        eprintln!("Database-Error: DB could not create a new run: {:#?}", err);
-
-        ApiError::InternalError
-    })?;
+    let generation_id = state.db.add_generation().await.map_err(log_err!("Generation", "Failed to add generation"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Run,
@@ -76,11 +72,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         git_config.repo_main_branch.clone(),
     );
 
-    let git = git.await.init().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
-
-        ApiError::InternalError
-    })?;
+    let git = git.await.init().await.map_err(log_err!(@debug "Generation", "Failed to initialize repository"))?;
 
     let git = git.check().await.map_err(|err| {
         match err {
@@ -95,59 +87,23 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         ApiError::InternalError
     })?;
 
-    let git = git.fetch().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
+    let git = git.fetch().await.map_err(log_err!(@debug "Generation", "Failed to fetch repository"))?;
 
-        ApiError::InternalError
-    })?;
+    let git = git.checkout(id).await.map_err(log_err!(@debug "Generation", "Failed to check out branch"))?;
 
-    let git = git.checkout(id).await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
+    let hosts = state.db.list_hosts().await.map_err(log_err!("Generation", "Failed to fetch hosts"))?;
 
-        ApiError::InternalError
-    })?;
+    let profiles = state.db.list_profiles().await.map_err(log_err!("Generation", "Failed to fetch profiles"))?;
 
-    let hosts = state.db.list_hosts().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Hosts konnten nicht aus der DB abgerufen werden: {}", err);
+    let modules = state.db.list_modules().await.map_err(log_err!("Generation", "Failed to fetch modules"))?;
 
-        ApiError::InternalError
-    })?;
+    let mut templates = state.db.list_templates().await.map_err(log_err!("Generation", "Failed to fetch templates"))?;
 
-    let profiles = state.db.list_profiles().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Profiles konnten nicht aus der DB abgerufen werden: {}", err);
+    let raw = state.db.list_raw().await.map_err(log_err!("Generation", "Failed to fetch raw files"))?;
 
-        ApiError::InternalError
-    })?;
+    let packages = state.db.list_packages().await.map_err(log_err!("Generation", "Failed to fetch packages"))?;
 
-    let modules = state.db.list_modules().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Module konnten nicht aus der DB abgerufen werden: {}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let mut templates = state.db.list_templates().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Templates konnten nicht aus der DB abgerufen werden: {}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let raw = state.db.list_raw().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Raw-Files konnten nicht aus der DB abgerufen werden: {}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let packages = state.db.list_packages().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Packages konnten nicht aus der DB abgerufen werden: {}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let staging = tempfile::tempdir().map_err(|err| {
-        eprintln!("Generation-Fehler: Could not create tempory directory: {}", err);
-
-        ApiError::InternalError
-    })?;
+    let staging = tempfile::tempdir().map_err(log_err!("Generation", "Failed to create temporary directory"))?;
 
     let mut prolyxena = FsData::new(&staging.path().display().to_string());
 
@@ -158,11 +114,9 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         step: "Creating Hosts".to_string(),
     });
 
-    if let Err(err) = generate_hosts(&state.xanterella, &mut prolyxena, hosts).await {
-        eprintln!("Generation-Fehler: Could not generate all hosts: {err}");
-
-        return Err(ApiError::InternalError);
-    }
+    generate_hosts(&state.xanterella, &mut prolyxena, hosts)
+        .await
+        .map_err(log_err!("Generation", "Failed to generate hosts"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -174,11 +128,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         step: "Creating Profiles".to_string(),
     });
 
-    if let Err(err) = generate_profiles(&mut prolyxena, profiles).await {
-        eprintln!("Generation-Fehler: Could not generate all profiles: {err}");
-
-        return Err(ApiError::InternalError);
-    }
+    generate_profiles(&mut prolyxena, profiles).await.map_err(log_err!("Generation", "Failed to generate profiles"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -190,11 +140,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         step: "Creating Modules".to_string(),
     });
 
-    if let Err(err) = generate_modules(&mut prolyxena, modules).await {
-        eprintln!("Generation-Fehler: Could not generate all modules: {err}");
-
-        return Err(ApiError::InternalError);
-    }
+    generate_modules(&mut prolyxena, modules).await.map_err(log_err!("Generation", "Failed to generate modules"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -206,11 +152,9 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         step: "Creating Templates".to_string(),
     });
 
-    if let Err(err) = generate_templates(&mut prolyxena, &mut templates, packages).await {
-        eprintln!("Generation-Fehler: Could not generate all templates: {err}");
-
-        return Err(ApiError::InternalError);
-    }
+    generate_templates(&mut prolyxena, &mut templates, packages)
+        .await
+        .map_err(log_err!("Generation", "Failed to generate templates"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -222,11 +166,7 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         step: "Writing Files".to_string(),
     });
 
-    if let Err(err) = prolyxena.walk_tree() {
-        eprintln!("Generation-Fehler: Konnte die Configs nicht erstellen: {}", err);
-
-        return Err(ApiError::InternalError);
-    };
+    prolyxena.walk_tree().map_err(log_err!("Generation", "Failed to write configuration files"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -238,56 +178,29 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
         step: "Creating Raw-Files".to_string(),
     });
 
-    if let Err(err) = generate_raw(raw, staging.path()).await {
-        eprintln!("Generation-Fehler: Could not generate all raw-files: {err}");
-
-        return Err(ApiError::InternalError);
-    }
+    generate_raw(raw, staging.path()).await.map_err(log_err!("Generation", "Failed to generate raw files"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: "Created Raw-Files".to_string(),
     });
 
-    let git = git.check().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
+    let git = git.check().await.map_err(log_err!(@debug "Generation", "Failed to check repository"))?;
 
-        ApiError::InternalError
-    })?;
-
-    clean_directory(&PathBuf::from(git_config.config_directory.clone())).await.map_err(|err| {
-        eprintln!("Generation-Fehler: Konnte den Ordner nicht säubern: {}", err);
-
-        ApiError::InternalError
-    })?;
+    clean_directory(&PathBuf::from(git_config.config_directory.clone()))
+        .await
+        .map_err(log_err!("Generation", "Failed to clean directory"))?;
 
     let dst = PathBuf::from(&git_config.config_directory);
 
     tokio::task::spawn_blocking(move || copy_closure(staging.path(), dst))
         .await
-        .map_err(|err| {
-            eprintln!("Generation-Error: Multithreading-Error: {}", err);
+        .map_err(log_err!("Generation", "Failed to join copy task"))?
+        .map_err(log_err!(@debug "Generation", "Failed to copy files"))?;
 
-            ApiError::InternalError
-        })?
-        .map_err(|err| {
-            eprintln!("Generation-Error: IO-Error: {:#?}", err);
+    let git = git.add().await.map_err(log_err!(@debug "Generation", "Failed to stage changes"))?;
 
-            ApiError::InternalError
-        })?;
-
-    let git = git.add().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let Some(git) = git.diff_check().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
-
-        ApiError::InternalError
-    })?
-    else {
+    let Some(git) = git.diff_check().await.map_err(log_err!(@debug "Generation", "Failed to check diff"))? else {
         return Ok(GenerationStatus::Unchanged);
     };
 
@@ -336,38 +249,23 @@ pub async fn run_generation(state: &Arc<AppState>, id: i64) -> Result<Generation
     if to_check_or_not_to_check && check_config(State(state.clone())).await.is_err() {
         eprintln!("Generation-Fehler: Config ist fehlerhaft");
 
-        git.reset().await.map_err(|err| {
-            eprintln!("Generation-Error: Could restore previose Git-Index: {:#?}", err);
-
-            ApiError::InternalError
-        })?;
+        git.reset().await.map_err(log_err!(@debug "Generation", "Failed to reset Git index"))?;
 
         return Err(ApiError::InternalError);
     };
 
-    let git = git.commit("Xanterella: Changes").await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
+    let git =
+        git.commit("Xanterella: Changes").await.map_err(log_err!(@debug "Generation", "Failed to commit changes"))?;
 
-        ApiError::InternalError
-    })?;
+    let git = git.push().await.map_err(log_err!(@debug "Generation", "Failed to push changes"))?;
 
-    let git = git.push().await.map_err(|err| {
-        eprintln!("Generation-Fehler: Git: {:#?}", err);
+    let token =
+        fs::read_to_string(&git_config.git_token_path).map_err(log_err!("Generation", "Failed to read Git token"))?;
 
-        ApiError::InternalError
-    })?;
-
-    let token = fs::read_to_string(&git_config.git_token_path).map_err(|err| {
-        eprintln!("Generation-Error: GitHub-Token could not be extracted: {}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let _git = git.pull_request(&git_config.git_provider, id, token.trim()).await.map_err(|err| {
-        eprintln!("Generation-Error: GitHub: {:#?}", err);
-
-        ApiError::InternalError
-    })?;
+    let _git = git
+        .pull_request(&git_config.git_provider, id, token.trim())
+        .await
+        .map_err(log_err!(@debug "Generation", "Failed to create pull request"))?;
 
     Ok(GenerationStatus::Finished)
 }

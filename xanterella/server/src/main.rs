@@ -3,6 +3,7 @@ pub mod config;
 pub mod creation;
 pub mod deploy;
 pub mod generate;
+pub mod logging;
 pub mod settings;
 pub mod test_helper;
 
@@ -103,7 +104,7 @@ async fn main() {
 
     println!("Server running on http://{}", ip);
 
-    axum::serve(listener, app).await.expect("Failed to start Server");
+    let _ = axum::serve(listener, app).await.map_err(log_err!("Failed to start Server"));
 }
 
 #[cfg(test)]

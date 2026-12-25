@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract, log_err};
 
 #[derive(Serialize)]
 pub struct ApiTemplatesResponse {
@@ -60,7 +60,7 @@ pub async fn create_template(
         step: format!("Add Template '{}'", payload.name),
     });
 
-    state.db.add_template(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_template(&payload).await.map_err(log_err!("Templates", "Failed to create template"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -81,7 +81,7 @@ pub async fn update_template(
         step: format!("Update Template '{}'", payload.name),
     });
 
-    state.db.import_template(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.import_template(&payload).await.map_err(log_err!("Templates", "Failed to update temlate"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -97,7 +97,13 @@ pub async fn compare_template_hash(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CompareHash>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
-    Ok(Json(state.db.template_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
+    Ok(Json(
+        state
+            .db
+            .template_compare_hash(&payload.name, &payload.hash)
+            .await
+            .map_err(log_err!("Templates", "Failed to compare hashes"))?,
+    ))
 }
 
 pub async fn delete_template(
@@ -109,7 +115,7 @@ pub async fn delete_template(
         step: format!("Delete Template '{}'", name),
     });
 
-    let deleted = state.db.delete_template(&name).await.map_err(|_| ApiError::InternalError)?;
+    let deleted = state.db.delete_template(&name).await.map_err(log_err!("Templates", "Failed to delete template"))?;
 
     if deleted == 0 {
         return Err(ApiError::NotFound);
@@ -126,7 +132,7 @@ pub async fn delete_template(
 }
 
 pub async fn list_templates(State(state): State<Arc<AppState>>) -> Result<Json<ApiTemplatesResponse>, ApiError> {
-    let templates = state.db.list_templates().await.map_err(|_| ApiError::InternalError)?;
+    let templates = state.db.list_templates().await.map_err(log_err!("Templates", "Failed to fetch templates"))?;
 
     let len = templates.len();
 
@@ -143,7 +149,7 @@ pub async fn check_template(
     State(state): State<Arc<AppState>>,
     Path(name): Path<String>,
 ) -> Result<Json<DBTemplate>, ApiError> {
-    let template = state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?;
+    let template = state.db.get_template(&name).await.map_err(log_err!("Templates", "Failed to fetch template"))?;
 
     match template {
         Some(t) => Ok(Json(t)),
@@ -156,7 +162,12 @@ pub async fn get_template_source(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let source = TemplatesResponse::try_from(
-        state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
+        state
+            .db
+            .get_template(&name)
+            .await
+            .map_err(log_err!("Templates", "Failed to get source"))?
+            .ok_or(ApiError::NotFound)?,
     )?;
 
     Ok(Json(json!({
@@ -170,7 +181,12 @@ pub async fn put_template_source(
     Path(name): Path<String>,
     Json(payload): Json<TemplatesRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let source = state.db.get_template(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+    let source = state
+        .db
+        .get_template(&name)
+        .await
+        .map_err(log_err!("Templates", "Failed to get source"))?
+        .ok_or(ApiError::NotFound)?;
 
     let edited_config = payload
         .source
@@ -188,7 +204,7 @@ pub async fn put_template_source(
         .db
         .save_template_hash(source.id, payload.hash.as_deref(), &edited_template)
         .await
-        .map_err(|_| ApiError::InternalError)?
+        .map_err(log_err!("Templates", "Failed to save template"))?
         .ok_or(ApiError::Conflict)?;
 
     Ok(Json(json!({

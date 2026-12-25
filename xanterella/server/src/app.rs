@@ -46,6 +46,7 @@ use crate::{
     },
     deploy::{deploy_all, deploy_selected},
     generate::generate_config,
+    log_err,
     settings::{change_setting, get_setting},
 };
 
@@ -127,16 +128,10 @@ pub async fn event_stream(State(state): State<Arc<AppState>>) -> Sse<impl Stream
 pub async fn wipe_config(State(state): State<Arc<AppState>>) -> Result<Json<Value>, ApiError> {
     let config = state.config.read().await;
 
-    match remove_dir_all(&config.config_directory) {
-        Ok(_) => Ok(Json(json!(ApiResponse {
-            data: ApiResponseStatus::Success
-        }))),
-        Err(err) => {
-            eprintln!("Wipe-Fehler: {}", err);
-
-            Err(ApiError::InternalError)
-        }
-    }
+    remove_dir_all(&config.config_directory).map_err(log_err!("App", "Failed to wipe configuration"))?;
+    Ok(Json(json!(ApiResponse {
+        data: ApiResponseStatus::Success
+    })))
 }
 
 pub async fn health_check() -> impl IntoResponse {
@@ -156,43 +151,19 @@ pub async fn extract_configs(State(state): State<Arc<AppState>>) -> Result<Json<
 
     let mut fs_data = FsData::new(&config.config_directory);
 
-    fs_data.load().map_err(|err| {
-        eprintln!("Extractions-Fehler: VFS Init Fehler: '{}'", err);
-
-        ApiError::InternalError
-    })?;
+    fs_data.load().map_err(log_err!("App", "Failed to initialize virtual filesystem"))?;
 
     let mut extractor = Nixtractor::new(&mut fs_data).await;
 
-    let hosts = extractor.extract_hosts().await.map_err(|err| {
-        eprintln!("Extractions-Fehler: Hosts: \n{}", err);
+    let hosts = extractor.extract_hosts().await.map_err(log_err!("App", "Failed to extract hosts"))?;
 
-        ApiError::InternalError
-    })?;
+    let profiles = extractor.extract_profiles().await.map_err(log_err!("App", "Failed to extract profiles"))?;
 
-    let profiles = extractor.extract_profiles().await.map_err(|err| {
-        eprintln!("Extractions-Fehler: Profiles: \n{}", err);
+    let modules = extractor.extract_modules().await.map_err(log_err!("App", "Failed to extract modules"))?;
 
-        ApiError::InternalError
-    })?;
+    let templates = extractor.extract_templates().await.map_err(log_err!("App", "Failed to extract templates"))?;
 
-    let modules = extractor.extract_modules().await.map_err(|err| {
-        eprintln!("Extractions-Fehler: Modules: \n{}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let templates = extractor.extract_templates().await.map_err(|err| {
-        eprintln!("Extractions-Fehler: Templates: \n{}", err);
-
-        ApiError::InternalError
-    })?;
-
-    let packages = extractor.extract_packages().await.map_err(|err| {
-        eprintln!("Extractions-Fehler: Packages: \n{}", err);
-
-        ApiError::InternalError
-    })?;
+    let packages = extractor.extract_packages().await.map_err(log_err!("App", "Failed to extract packages"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -256,11 +227,7 @@ pub async fn clear(State(state): State<Arc<AppState>>) -> Result<Json<Value>, Ap
         step: "Clearing DB".to_string(),
     });
 
-    let clear = state.db.clear().await.map_err(|err| {
-        eprintln!("Clearing-Fehler: {}", err);
-
-        ApiError::InternalError
-    })?;
+    let clear = state.db.clear().await.map_err(log_err!("App", "Failed to clear database"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,

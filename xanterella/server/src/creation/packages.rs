@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, ApiResponse, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract, log_err};
 
 #[derive(Serialize)]
 pub struct ApiPackagesResponse {
@@ -66,7 +66,7 @@ pub async fn create_package(
         step: format!("Add Package '{}'", payload.name),
     });
 
-    state.db.add_package(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_package(&payload).await.map_err(log_err!("Packages", "Failed to add package"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -87,7 +87,7 @@ pub async fn update_package(
         step: format!("Update Package '{}'", payload.name),
     });
 
-    state.db.import_package(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.import_package(&payload).await.map_err(log_err!("Packages", "Failed to update package"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
@@ -103,7 +103,13 @@ pub async fn compare_package_hash(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CompareHash>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
-    Ok(Json(state.db.package_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
+    Ok(Json(
+        state
+            .db
+            .package_compare_hash(&payload.name, &payload.hash)
+            .await
+            .map_err(log_err!("Packages", "Failed to compare hashes"))?,
+    ))
 }
 
 pub async fn delete_package(
@@ -115,7 +121,7 @@ pub async fn delete_package(
         step: format!("Delte Package '{}'", name),
     });
 
-    let deleted = state.db.delete_package(&name).await.map_err(|_| ApiError::InternalError)?;
+    let deleted = state.db.delete_package(&name).await.map_err(log_err!("Packages", "Failed to delete package"))?;
 
     if deleted == 0 {
         return Err(ApiError::NotFound);
@@ -132,7 +138,7 @@ pub async fn delete_package(
 }
 
 pub async fn list_packages(State(state): State<Arc<AppState>>) -> Result<Json<ApiPackagesResponse>, ApiError> {
-    let packages = state.db.list_packages().await.map_err(|_| ApiError::InternalError)?;
+    let packages = state.db.list_packages().await.map_err(log_err!("Packages", "Failed to fetch packages"))?;
 
     let len = packages.len();
 
@@ -149,7 +155,7 @@ pub async fn check_package(
     State(state): State<Arc<AppState>>,
     Path(name): Path<String>,
 ) -> Result<Json<DBPackage>, ApiError> {
-    let package = state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?;
+    let package = state.db.get_package(&name).await.map_err(log_err!("Packages", "Failed to fetch package"))?;
 
     match package {
         Some(t) => Ok(Json(t)),
@@ -162,7 +168,12 @@ pub async fn get_package_source(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let source = PackagesResponse::try_from(
-        state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
+        state
+            .db
+            .get_package(&name)
+            .await
+            .map_err(log_err!("Packages", "Failed to get source"))?
+            .ok_or(ApiError::NotFound)?,
     )?;
 
     Ok(Json(json!({
@@ -176,7 +187,12 @@ pub async fn put_package_source(
     Path(name): Path<String>,
     Json(payload): Json<PackagesRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let source = state.db.get_package(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+    let source = state
+        .db
+        .get_package(&name)
+        .await
+        .map_err(log_err!("Packages", "Failed to get source"))?
+        .ok_or(ApiError::NotFound)?;
 
     let edited_config = payload
         .source
@@ -199,7 +215,7 @@ pub async fn put_package_source(
         .db
         .save_package_hash(source.id, payload.hash.as_deref(), &edited_package)
         .await
-        .map_err(|_| ApiError::InternalError)?
+        .map_err(log_err!("Packages", "Failed to save package"))?
         .ok_or(ApiError::Conflict)?;
 
     Ok(Json(json!({
