@@ -1,14 +1,16 @@
 [package]
 name = "xanterella-core"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 
 prolyxena.workspace = true
+indexmap = { version = "2", features = ["serde"] }
 
 reqwest = { version = "0.13.5", features = ["json"] }
 sqlx = { version = "0.8.1", features = ["sqlite", "runtime-tokio", "macros"] }
@@ -16,7 +18,9 @@ toml = "1.1.8"
 walkdir = "2.5.0"
 strum = { version = "0.28.0", features = ["derive"] }
 clap = { version = "4.6.10", features = ["derive"] }
+sha2 = "0.11.3"
 
 [dev-dependencies]
+tempfile = "3.27.0"
 mockito = "1.6"
 mockall = "0.15.0"

@@ -17,30 +17,40 @@ pub struct BlockDevice {
 impl<C: CommandRunner> XanterellaInstall<C> {
     pub fn sort_drives(&mut self, drives: StorageDrives) -> StorageDrives {
         let mut drives = drives;
+
         drives.blockdevices.sort_by(|a, b| {
             let size_a = self.get_drive_size(&a.size);
+
             let size_b = self.get_drive_size(&b.size);
+
             size_b.cmp(&size_a)
         });
+
         drives
     }
 
     pub fn get_drive_size(&self, size: &str) -> u64 {
         let size = size.trim().to_uppercase();
+
         let mut multiplier: f64 = 1.0;
+
         let mut num_str = size.as_str();
 
         if size.ends_with('T') {
             multiplier = 1024.0 * 1024.0 * 1024.0 * 1024.0;
+
             num_str = &size[..size.len() - 1];
         } else if size.ends_with('G') {
             multiplier = 1024.0 * 1024.0 * 1024.0;
+
             num_str = &size[..size.len() - 1];
         } else if size.ends_with('M') {
             multiplier = 1024.0 * 1024.0;
+
             num_str = &size[..size.len() - 1];
         } else if size.ends_with('K') {
             multiplier = 1024.0;
+
             num_str = &size[..size.len() - 1];
         };
 
@@ -54,7 +64,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         let parsed_drives = if !&self.ip.contains("127.0.0.1") {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push("lsblk --json".to_string());
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -62,7 +74,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
             if !cmd.status.success() {
                 let mut ssh_args = self.get_sshstring(User::Cato);
+
                 ssh_args.push("lsblk --json".to_string());
+
                 let cmd_again = self
                     .xanterella
                     .execute("ssh", &ssh_args, "")
@@ -93,12 +107,15 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkGetDrives);
+
         Ok(parsed_drives)
     }
 
     pub fn get_part_name(&mut self, part: i8) -> String {
         let drive = format!("/dev/{}", self.drive.clone());
+
         let p_suffix = if drive.contains("nvme") || drive.contains("mmclblk") { "p" } else { "" };
+
         format!("{}{}{}", drive, p_suffix, part)
     }
 
@@ -107,10 +124,12 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!(
                 "parted -s /dev/{} mklabel gpt mkpart disk-main-boot fat32 1MiB 512MiB set 1 esp on",
                 self.drive
             ));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -122,6 +141,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkPartEfi);
+
         Ok(())
     }
 
@@ -130,7 +150,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!("parted -s /dev/{} mkpart disk-main-root extr 512MiB 100%", self.drive));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -142,6 +164,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkPartRoot);
+
         Ok(())
     }
 
@@ -150,7 +173,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!("mkfs.fat {} -F 32 -n boot", self.get_part_name(1)));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -162,6 +187,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkFormatEfi);
+
         Ok(())
     }
 
@@ -170,7 +196,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!("mkfs.ext4 {} -L nixos", self.get_part_name(2)));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -182,6 +210,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkFormatRoot);
+
         Ok(())
     }
 
@@ -190,7 +219,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push("mkdir -p /mnt/boot".to_string());
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -202,6 +233,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkCreateBootDir);
+
         Ok(())
     }
 
@@ -210,7 +242,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!("mount {} /mnt/boot", self.get_part_name(1)));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -222,6 +256,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkMountBoot);
+
         Ok(())
     }
 
@@ -230,7 +265,9 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 
         if !self.xanterella.debug {
             let mut ssh_args = self.get_sshstring(User::Root);
+
             ssh_args.push(format!("mount {} /mnt", self.get_part_name(2)));
+
             let cmd = self
                 .xanterella
                 .execute("ssh", &ssh_args, "")
@@ -242,6 +279,7 @@ impl<C: CommandRunner> XanterellaInstall<C> {
         };
 
         self.xanterella.log_event(Events::OkMountRoot);
+
         Ok(())
     }
 }
@@ -250,25 +288,38 @@ impl<C: CommandRunner> XanterellaInstall<C> {
 mod tests {
 
     use super::*;
-    use crate::{Xanterella, test_helpers::mock_ok, xanterella::MockCommandRunner};
+    use crate::{
+        test_helpers::{mock_app, mock_ok},
+        xanterella::MockCommandRunner,
+    };
 
     #[test]
     fn test_get_drive_size() {
-        let install = XanterellaInstall::new(Xanterella::new(MockCommandRunner::new()));
+        let install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
+
         assert_eq!(install.get_drive_size("1T"), 1024 * 1024 * 1024 * 1024);
+
         assert_eq!(install.get_drive_size("1G"), 1024 * 1024 * 1024);
+
         assert_eq!(install.get_drive_size("1M"), 1024 * 1024);
+
         assert_eq!(install.get_drive_size("1K"), 1024);
+
         assert_eq!(install.get_drive_size(" 1.5g "), (1.5 * 1024.0 * 1024.0 * 1024.0) as u64);
+
         assert_eq!(install.get_drive_size("512"), 512);
+
         assert_eq!(install.get_drive_size(""), 0);
+
         assert_eq!(install.get_drive_size("invalid"), 0);
+
         assert_eq!(install.get_drive_size("G"), 0);
     }
 
     #[test]
     fn test_sort_drives() {
-        let mut install = XanterellaInstall::new(Xanterella::new(MockCommandRunner::new()));
+        let mut install = XanterellaInstall::new(mock_app(MockCommandRunner::new()));
+
         let drives = StorageDrives {
             blockdevices: vec![
                 BlockDevice {
@@ -295,7 +346,9 @@ mod tests {
         };
 
         let sorted = install.sort_drives(drives);
+
         let names: Vec<&str> = sorted.blockdevices.iter().map(|d| d.name.as_str()).collect();
+
         assert_eq!(names, vec!["nvme0n1", "sdb", "sda", "sdc"]);
     }
 
@@ -319,11 +372,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.part_efi();
+
         assert!(result.is_ok());
     }
 
@@ -347,11 +405,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.part_root();
+
         assert!(result.is_ok());
     }
 
@@ -375,11 +438,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.format_efi();
+
         assert!(result.is_ok());
     }
 
@@ -403,11 +471,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.format_root();
+
         assert!(result.is_ok());
     }
 
@@ -431,11 +504,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.create_boot_dir();
+
         assert!(result.is_ok());
     }
 
@@ -459,11 +537,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.mount_boot();
+
         assert!(result.is_ok());
     }
 
@@ -487,11 +570,16 @@ mod tests {
             .times(1)
             .returning(|_, _, _| mock_ok(""));
 
-        let xanterella = Xanterella::new(mock);
+        let xanterella = mock_app(mock);
+
         let mut xanterellainstall = XanterellaInstall::new(xanterella);
+
         xanterellainstall.set_ip("127.0.0.1");
+
         xanterellainstall.set_drive("sda");
+
         let result = xanterellainstall.mount_root();
+
         assert!(result.is_ok());
     }
 }
