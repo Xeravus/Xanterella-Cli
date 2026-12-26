@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use xanterella_core::xanterella::{EventFormat, EventState};
 
-use crate::{ApiError, AppState};
+use crate::{ApiError, ApiResponse, ApiResponseStatus, AppState};
 
 #[derive(Deserialize)]
 pub struct DeployPayload {
@@ -48,8 +48,8 @@ pub async fn deploy_all(State(state): State<Arc<AppState>>) -> Result<Json<Value
         }
     });
 
-    Ok(Json(json!({
-        "status": "success",
+    Ok(Json(json!(ApiResponse {
+        data: ApiResponseStatus::Success
     })))
 }
 
@@ -91,7 +91,7 @@ pub async fn deploy_selected(
         }
     });
 
-    Ok(Json(json!({
-        "status": "success",
+    Ok(Json(json!(ApiResponse {
+        data: ApiResponseStatus::Success
     })))
 }

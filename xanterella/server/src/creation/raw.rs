@@ -13,7 +13,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState};
+use crate::{ApiError, ApiResponse, AppState, log_err};
 
 #[derive(Serialize)]
 pub struct ApiRawResponse {
@@ -57,16 +57,15 @@ pub async fn create_raw(
         step: format!("Add Raw '{}'", payload.name),
     });
 
-    state.db.add_raw(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_raw(&payload).await.map_err(log_err!("Raws", "Failed to add raw"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Raw '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -79,16 +78,15 @@ pub async fn update_raw(
         step: format!("Update Raw '{}'", payload.name),
     });
 
-    state.db.import_raw(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.import_raw(&payload).await.map_err(log_err!("Raws", "Failed to update raw"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Raw '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -96,7 +94,13 @@ pub async fn compare_raw_hash(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CompareHash>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
-    Ok(Json(state.db.raw_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
+    Ok(Json(
+        state
+            .db
+            .raw_compare_hash(&payload.name, &payload.hash)
+            .await
+            .map_err(log_err!("Raws", "Failed to compare hashes"))?,
+    ))
 }
 
 pub async fn delete_raw(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> Result<Json<Value>, ApiError> {
@@ -105,7 +109,7 @@ pub async fn delete_raw(State(state): State<Arc<AppState>>, Path(name): Path<Str
         step: format!("Delete Raw '{}'", name),
     });
 
-    let deleted = state.db.delete_raw(&name).await.map_err(|_| ApiError::InternalError)?;
+    let deleted = state.db.delete_raw(&name).await.map_err(log_err!("Raws", "Failed to delete raw"))?;
 
     if deleted == 0 {
         return Err(ApiError::NotFound);
@@ -116,14 +120,13 @@ pub async fn delete_raw(State(state): State<Arc<AppState>>, Path(name): Path<Str
         step: format!("Raw '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "name": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
 pub async fn list_raw(State(state): State<Arc<AppState>>) -> Result<Json<ApiRawResponse>, ApiError> {
-    let raw = state.db.list_raw().await.map_err(|_| ApiError::InternalError)?;
+    let raw = state.db.list_raw().await.map_err(log_err!("Raws", "Failed to fetch raws"))?;
 
     let len = raw.len();
 
@@ -136,7 +139,7 @@ pub async fn list_raw(State(state): State<Arc<AppState>>) -> Result<Json<ApiRawR
 }
 
 pub async fn check_raw(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> Result<Json<DBRaw>, ApiError> {
-    let raw = state.db.get_raw(&name).await.map_err(|_| ApiError::InternalError)?;
+    let raw = state.db.get_raw(&name).await.map_err(log_err!("Raws", "Failed to fetch raw"))?;
 
     match raw {
         Some(t) => Ok(Json(t)),

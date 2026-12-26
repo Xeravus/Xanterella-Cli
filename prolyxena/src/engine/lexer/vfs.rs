@@ -86,6 +86,11 @@ impl FsData {
         Ok(())
     }
 
+    pub fn clear_files(&mut self) {
+        self.files.clear();
+        self.fsnodes = FsNodes::Dir(IndexMap::new());
+    }
+
     pub fn get_files(&mut self) {
         if let Some(tx) = &self.trans {
             let _ = tx.send(ParseEvent::StartGettingFiles);

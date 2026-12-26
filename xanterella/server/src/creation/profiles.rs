@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract, log_err};
 
 #[derive(Serialize)]
 pub struct ApiProfilesResponse {
@@ -64,16 +64,15 @@ pub async fn create_profile(
         step: format!("Add Profile '{}'", payload.name),
     });
 
-    state.db.add_profile(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_profile(&payload).await.map_err(log_err!("Profiles", "Failed to add profile"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Profile '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profilename": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -86,16 +85,15 @@ pub async fn update_profile(
         step: format!("Update Profile '{}'", payload.name),
     });
 
-    state.db.import_profile(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.import_profile(&payload).await.map_err(log_err!("Profiles", "Failed to update profile"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Profile '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profilename": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -103,7 +101,13 @@ pub async fn compare_profile_hash(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CompareHash>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
-    Ok(Json(state.db.profile_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
+    Ok(Json(
+        state
+            .db
+            .profile_compare_hash(&payload.name, &payload.hash)
+            .await
+            .map_err(log_err!("Profiles", "Failed to compare hashes"))?,
+    ))
 }
 
 pub async fn delete_profile(
@@ -115,7 +119,7 @@ pub async fn delete_profile(
         step: format!("Delete Profile '{}'", name),
     });
 
-    let deleted = state.db.delete_profile(&name).await.map_err(|_| ApiError::InternalError)?;
+    let deleted = state.db.delete_profile(&name).await.map_err(log_err!("Profiles", "Failed to delete profile"))?;
 
     if deleted == 0 {
         return Err(ApiError::NotFound);
@@ -126,14 +130,13 @@ pub async fn delete_profile(
         step: format!("Profile '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profilename": name
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
 pub async fn list_profiles(State(state): State<Arc<AppState>>) -> Result<Json<ApiProfilesResponse>, ApiError> {
-    let profiles = state.db.list_profiles().await.map_err(|_| ApiError::InternalError)?;
+    let profiles = state.db.list_profiles().await.map_err(log_err!("Profiles", "Failed to fetch profiles"))?;
 
     let len = profiles.len();
 
@@ -150,7 +153,7 @@ pub async fn check_profile(
     State(state): State<Arc<AppState>>,
     Path(name): Path<String>,
 ) -> Result<Json<DBProfile>, ApiError> {
-    let modul = state.db.get_profile(&name).await.map_err(|_| ApiError::InternalError)?;
+    let modul = state.db.get_profile(&name).await.map_err(log_err!("Profiles", "Failed to fetch profile"))?;
 
     match modul {
         Some(h) => Ok(Json(h)),
@@ -168,16 +171,19 @@ pub async fn profile_add_option(
         step: format!("Add Option to Profile '{}'", name),
     });
 
-    state.db.profile_add_option(&name, payload).await.map_err(|_| ApiError::InternalError)?;
+    state
+        .db
+        .profile_add_option(&name, payload)
+        .await
+        .map_err(log_err!("Profiles", "Failed to add Option to profile"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Added Option to Profile '{}'", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profile": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
@@ -191,16 +197,19 @@ pub async fn profile_remove_option(
         step: format!("Remove Option from Profile '{}'", name),
     });
 
-    state.db.profile_remove_option(&name, payload).await.map_err(|_| ApiError::InternalError)?;
+    state
+        .db
+        .profile_remove_option(&name, payload)
+        .await
+        .map_err(log_err!("Profiles", "Failed to remove Option from profile"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Removed Option from Profile '{}'", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "profile": name,
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
@@ -209,7 +218,12 @@ pub async fn get_profile_source(
     Path(name): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let source = ProfilesResponse::try_from(
-        state.db.get_profile(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
+        state
+            .db
+            .get_profile(&name)
+            .await
+            .map_err(log_err!("Profiles", "Failed to get source"))?
+            .ok_or(ApiError::NotFound)?,
     )?;
 
     Ok(Json(json!({
@@ -223,7 +237,12 @@ pub async fn put_profile_source(
     Path(name): Path<String>,
     Json(payload): Json<ProfilesRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let source = state.db.get_profile(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+    let source = state
+        .db
+        .get_profile(&name)
+        .await
+        .map_err(log_err!("Profiles", "Failed to get source"))?
+        .ok_or(ApiError::NotFound)?;
 
     let edited_config = payload
         .source
@@ -241,7 +260,7 @@ pub async fn put_profile_source(
         .db
         .save_profile_hash(source.id, payload.hash.as_deref(), &edited_profile)
         .await
-        .map_err(|_| ApiError::InternalError)?
+        .map_err(log_err!("Profiles", "Faiiled to save profile"))?
         .ok_or(ApiError::Conflict)?;
 
     Ok(Json(json!({

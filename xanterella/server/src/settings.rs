@@ -7,7 +7,7 @@ use axum::{
 use serde_json::json;
 use xanterella_core::config::{AppSettingsChange, AppSettingsGet, SettingKey, SettingValue};
 
-use crate::{ApiError, AppState, NixChecking};
+use crate::{ApiError, ApiResponse, ApiResponseStatus, AppState, NixChecking};
 
 pub async fn get_setting(
     State(state): State<Arc<AppState>>,
@@ -53,7 +53,7 @@ pub async fn change_setting(
         }
     };
 
-    Ok(Json(json!({
-        "status": "success",
+    Ok(Json(json!(ApiResponse {
+        data: ApiResponseStatus::Success
     })))
 }

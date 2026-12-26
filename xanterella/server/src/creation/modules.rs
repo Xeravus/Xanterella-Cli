@@ -14,7 +14,7 @@ use xanterella_core::{
     xanterella::{EventFormat, EventState},
 };
 
-use crate::{ApiError, AppState, NixValuesExtract};
+use crate::{ApiError, ApiResponse, AppState, NixValuesExtract, log_err};
 
 #[derive(Serialize)]
 pub struct ApiModulesResponse {
@@ -71,16 +71,15 @@ pub async fn create_modul(
         step: format!("Add Modul '{}'", payload.name),
     });
 
-    state.db.add_modul(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.add_modul(&payload).await.map_err(log_err!("Modules", "Failed to create modul"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Modul '{}' added", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "modulname": payload.name
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -93,16 +92,15 @@ pub async fn update_modul(
         step: format!("Update Modul '{}'", payload.name),
     });
 
-    state.db.import_modul(&payload).await.map_err(|_| ApiError::InternalError)?;
+    state.db.import_modul(&payload).await.map_err(log_err!("Modules", "Failed to update modul"))?;
 
     let _ = state.tx.send(EventFormat {
         state: EventState::Finish,
         step: format!("Modul '{}' updated", payload.name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "modulname": payload.name,
+    Ok(Json(json!(ApiResponse {
+        data: payload.name
     })))
 }
 
@@ -110,7 +108,13 @@ pub async fn compare_modul_hash(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<CompareHash>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
-    Ok(Json(state.db.modul_compare_hash(&payload.name, &payload.hash).await.map_err(|_| ApiError::InternalError)?))
+    Ok(Json(
+        state
+            .db
+            .modul_compare_hash(&payload.name, &payload.hash)
+            .await
+            .map_err(log_err!("Modules", "Failed to compare hashes"))?,
+    ))
 }
 
 pub async fn delete_modul(
@@ -122,7 +126,7 @@ pub async fn delete_modul(
         step: format!("Delete Modul '{}'", name),
     });
 
-    let deleted = state.db.delete_modul(&name).await.map_err(|_| ApiError::InternalError)?;
+    let deleted = state.db.delete_modul(&name).await.map_err(log_err!("Modules", "Failed to delete modul"))?;
 
     if deleted == 0 {
         return Err(ApiError::NotFound);
@@ -133,14 +137,13 @@ pub async fn delete_modul(
         step: format!("Modul '{}' deleted", name),
     });
 
-    Ok(Json(json!({
-        "status": "success",
-        "modulname": name
+    Ok(Json(json!(ApiResponse {
+        data: name
     })))
 }
 
 pub async fn list_modules(State(state): State<Arc<AppState>>) -> Result<Json<ApiModulesResponse>, ApiError> {
-    let modules = state.db.list_modules().await.map_err(|_| ApiError::InternalError)?;
+    let modules = state.db.list_modules().await.map_err(log_err!("Modules", "Failed to fetch modules"))?;
 
     let len = modules.len();
 
@@ -157,7 +160,7 @@ pub async fn check_modul(
     State(state): State<Arc<AppState>>,
     Path(name): Path<String>,
 ) -> Result<Json<DBModul>, ApiError> {
-    let modul = state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?;
+    let modul = state.db.get_modul(&name).await.map_err(log_err!("Modules", "Failed to fetch modul"))?;
 
     match modul {
         Some(h) => Ok(Json(h)),
@@ -170,7 +173,12 @@ pub async fn get_modul_source(
     Path((name, field)): Path<(String, ModulesSourceField)>,
 ) -> Result<Json<Value>, ApiError> {
     let source_modul = ModulesResponse::try_from(
-        state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?,
+        state
+            .db
+            .get_modul(&name)
+            .await
+            .map_err(log_err!("Modules", "Failed to get source"))?
+            .ok_or(ApiError::NotFound)?,
     )?;
 
     let source = match field {
@@ -189,7 +197,12 @@ pub async fn put_modul_source(
     Path((name, field)): Path<(String, ModulesSourceField)>,
     Json(payload): Json<ModulesRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    let source = state.db.get_modul(&name).await.map_err(|_| ApiError::InternalError)?.ok_or(ApiError::NotFound)?;
+    let source = state
+        .db
+        .get_modul(&name)
+        .await
+        .map_err(log_err!("Modules", "Failed to get source"))?
+        .ok_or(ApiError::NotFound)?;
 
     let edited_config = payload
         .source
@@ -218,7 +231,7 @@ pub async fn put_modul_source(
         .db
         .save_modul_hash(source.id, payload.hash.as_deref(), &edited_modul)
         .await
-        .map_err(|_| ApiError::InternalError)?
+        .map_err(log_err!("Modules", "Faiiled to save modul"))?
         .ok_or(ApiError::Conflict)?;
 
     Ok(Json(json!({
