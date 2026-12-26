@@ -122,7 +122,14 @@ impl<'a> ParsePrimitves for Lexer<'a> {
         self.chars.next();
         let mut value = String::new();
         while let Some(&c) = self.chars.peek() {
-            if c == '"' {
+            if c == '\\' {
+                value.push(c);
+                self.chars.next();
+                if c == '"' {
+                    value.push(c);
+                    self.chars.next();
+                }
+            } else if c == '"' {
                 self.chars.next();
                 break;
             } else {
